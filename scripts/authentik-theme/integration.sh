@@ -22,27 +22,36 @@ done
 verify_theme() {
   compose exec -T server python -B /tests/verify.py --isolated "$@"
 }
+login_flow() {
+  compose exec -T database psql -X -U authentik -v ON_ERROR_STOP=1 -Atc \
+    "SELECT f.flow_uuid, f.name, f.title, f.slug, f.layout, f.authentication,
+            s.stage_id, s.\"order\", b.flow_authentication_id
+     FROM authentik_flows_flow f JOIN authentik_flows_flowstagebinding s ON s.target_id = f.flow_uuid
+     CROSS JOIN authentik_brands_brand b
+     WHERE b.\"default\" AND f.slug = 'default-authentication-flow' ORDER BY s.\"order\""
+}
+initial_flow="$(login_flow)"
+test -n "$initial_flow"
 verify_theme --defaults
 compose exec -T server ak shell -c '
 from pathlib import Path
 scope = {}
 exec(compile(Path("/tests/brand.py").read_text(), "/tests/brand.py", "exec"), scope)
 scope["reconcile"]()
-assert scope["Flow"].objects.get(slug="default-authentication-flow").title == scope["LOGIN_TITLE"]
 assert scope["Brand"].objects.get(default=True).attributes["settings"]["locale"] == "fr"
 '
 verify_theme
+test "$(login_flow)" = "$initial_flow"
 compose exec -T server ak shell -c '
 from pathlib import Path
 from authentik.brands.models import Brand
-from authentik.flows.models import Flow
-assert Flow.objects.get(slug="default-authentication-flow").title == "Se connecter", "Login title drift"
 assert Brand.objects.get(default=True).attributes["settings"]["locale"] == "fr"
 scope = {}
 script = Path("/tests/brand.py").read_text().replace("RESTORE_DEFAULTS = False", "RESTORE_DEFAULTS = True")
 exec(compile(script, "/tests/brand.py", "exec"), scope)
 scope["reconcile"](restore=True)
-assert scope["Flow"].objects.get(slug="default-authentication-flow").title == scope["ORIGINAL_TITLE"]
 assert "locale" not in scope["Brand"].objects.get(default=True).attributes.get("settings", {})
 '
 verify_theme --defaults
+test "$(login_flow)" = "$initial_flow"
+echo "Login flow, stage order and brand routing preserved"

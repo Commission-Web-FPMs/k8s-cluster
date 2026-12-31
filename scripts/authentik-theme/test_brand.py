@@ -55,7 +55,7 @@ class BrandTests(unittest.TestCase):
         self.reconcile = self.module["reconcile"]
         self.initial = {"other": 1, "settings": {"theme": "automatic"}}
         self.brand = SimpleNamespace(**self.module["DEFAULT"], attributes=deepcopy(self.initial), save=Mock())
-        self.flow = SimpleNamespace(title=self.module["ORIGINAL_TITLE"], save=Mock())
+        self.flow = SimpleNamespace(title="Welcome to authentik!", save=Mock())
         self.get_brand.return_value = self.brand
         self.get_flow.return_value = self.flow
 
@@ -63,19 +63,18 @@ class BrandTests(unittest.TestCase):
         for _ in range(2):
             self.reconcile()
         self.get_brand.assert_called_with(default=True, domain="authentik-default")
-        self.get_flow.assert_called_with(slug="default-authentication-flow")
         self.assertEqual(self.brand.attributes["settings"]["locale"], "fr")
-        self.assertEqual(self.flow.title, "Se connecter")
-        self.flow.save.assert_called_once_with(update_fields=["title"])
+        self.get_flow.assert_not_called()
+        self.flow.save.assert_not_called()
         self.assertEqual(self.brand.save.call_count, 1)
         self.assertEqual(self.brand.branding_custom_css, (ASSETS / "theme.css").read_text())
         self.server.side_effect = AssertionError("Rollback must work even when assets cannot be read")
         for _ in range(2):
             self.reconcile(restore=True)
         self.assertEqual(self.brand.save.call_count, 2)
-        self.assertEqual(self.flow.save.call_count, 2)
+        self.flow.save.assert_not_called()
         self.assertEqual(self.brand.attributes, self.initial)
-        self.assertEqual(self.flow.title, self.module["ORIGINAL_TITLE"])
+        self.assertEqual(self.flow.title, "Welcome to authentik!")
         for name, value in self.module["DEFAULT"].items():
             self.assertEqual(getattr(self.brand, name), value)
 
@@ -90,12 +89,13 @@ class BrandTests(unittest.TestCase):
         self.brand.save.assert_not_called()
         self.flow.save.assert_not_called()
 
-    def test_unknown_title_is_preserved(self):
+    def test_separately_managed_login_flow_is_untouched(self):
         self.flow.title = "Separately managed"
-        with self.assertRaises(RuntimeError):
-            self.reconcile()
-        self.brand.save.assert_not_called()
+        self.reconcile()
+        self.reconcile(restore=True)
+        self.get_flow.assert_not_called()
         self.flow.save.assert_not_called()
+        self.assertEqual(self.flow.title, "Separately managed")
 
     def test_invalid_images_stop_before_database_access(self):
         for status in (200, 302, 404):

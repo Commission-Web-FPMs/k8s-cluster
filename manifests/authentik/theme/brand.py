@@ -6,14 +6,11 @@ from pathlib import Path
 from authentik.admin.files.manager import get_file_manager
 from authentik.admin.files.usage import FileUsage
 from authentik.brands.models import Brand
-from authentik.flows.models import Flow
 from django.db import transaction
 from django.template.loader import get_template
 
 BASE = Path("/fpms")
 RESTORE_DEFAULTS = False
-ORIGINAL_TITLE = "Welcome to authentik!"
-LOGIN_TITLE = "Se connecter"
 CSS_SHA256 = "635de7be30e6094f09f7d43d0dccbe21e6acd341fbbd43439cfb828e32150fd9"
 DEFAULT = {
     "branding_title": "authentik",
@@ -74,10 +71,6 @@ def reconcile(*, restore=False):
             raise RuntimeError("Review the existing brand language before applying.")
         if current == FPM and settings.get("locale") != "fr":
             raise RuntimeError("The managed brand language was modified.")
-        flow = Flow.objects.select_for_update().get(slug="default-authentication-flow")
-        if flow.title not in (ORIGINAL_TITLE, LOGIN_TITLE):
-            raise RuntimeError("Unexpected login title, review before applying.")
-        title = ORIGINAL_TITLE if restore else LOGIN_TITLE
         fields = DEFAULT if restore else FPM
         changed = []
         for field, value in fields.items():
@@ -98,10 +91,6 @@ def reconcile(*, restore=False):
             changed.append("attributes")
         if changed:
             brand.save(update_fields=changed)
-        if flow.title != title:
-            flow.title = title
-            flow.save(update_fields=["title"])
-            changed.append("title")
         print("FPMs presentation verified, fields updated:", len(changed))
 
 
