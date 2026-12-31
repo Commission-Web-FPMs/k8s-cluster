@@ -31,3 +31,6 @@ resources:
   - authentik/
 
   - projects/
+
+  # Supervision de la Commission, isolée des projets applicatifs.
+  - monitoring/bootstrap/

@@ -136,3 +136,17 @@
   serveur des deux objets CNPG réussis. L'import et la vérification des
   droits sont des étapes distinctes. Aucun écrasement de la base initiale.
 - CAP b4a070c, workflow 53042232966 déclenché manuellement et réussi.
+
+## 2026-12-31 21:48 — Socle de supervision
+
+- Extension demandée hors du mandat applicatif initial. Cluster et branche
+  vérifiés sur 6e2e5ce, root Synced et Healthy, trois nœuds Ready. Le premier
+  contrôle a observé une synchronisation CAP en cours, terminée sans intervention.
+- Metrics Server déjà géré par k0s. API disponible, mesures des trois nœuds
+  et de 62 pods. Ajout du [socle isolé](../monitoring.md) sans changement du
+  proxy, de la distribution ou des applications. Valider sa réconciliation
+  avant de démarrer la collecte et la configuration OIDC.
+- Rendu Kustomize comparé à la base, 135 objets conservés et 5 créations.
+  La simulation de création du namespace ne le matérialise pas pour le
+  quota. Les trois objets locaux ont passé l’admission serveur dans un
+  namespace de substitution en simulation, à revérifier dans monitoring.

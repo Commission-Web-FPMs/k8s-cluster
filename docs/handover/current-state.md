@@ -30,3 +30,9 @@ confidentiel distinct. Les quatre clients ont une découverte OIDC HTTPS
 vérifiée. Les installations temporaires n'utilisent aucune base des VM.
 L'état de leurs services publics doit être contrôlé après synchronisation
 de l'ApplicationSet commission-validation.
+
+## Supervision à 21 h 48 UTC
+
+Metrics Server est opérationnel sur les trois nœuds. Déploiement du
+[socle de supervision](../monitoring.md) en cours. Les contrôles applicatifs
+et les migrations sur le même dépôt continuent indépendamment.
