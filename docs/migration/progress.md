@@ -1,7 +1,13 @@
-# Avancement au 31 décembre 2026 à 22 h 00 UTC
+# Avancement au 31 décembre 2026 à 22 h 54 UTC
 
 Chaque statut qualifie le travail de la colonne. Un MAIN déployé peut
 rester différent de la production. [URL et vérifications](../environments.md).
+
+La présentation d’origine est rétablie dans les deux environnements de Site
+Fédé, CAP et Actif. Les parcours mobiles et les contrôles d’accès sont conservés.
+Les résultats de recette ci-dessous précèdent les [interruptions des nœuds](../incidents/INCIDENT-0011-noeuds.md).
+Voir [l’état vérifié](../handover/current-state.md) pour les révisions servies
+et la reprise en cours. Supervision GitOps en cours d’amorçage.
 
 | Application | DEV | MAIN | Données et authentification | Prochaine décision |
 | --- | --- | --- | --- | --- |

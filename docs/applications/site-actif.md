@@ -7,6 +7,23 @@ Le service historique continue à enregistrer les changements sur la VM.
 **Un instantané restauré ne suffit pas pour reprendre le trafic.** La date
 de capture et la source des états doivent rester visibles pendant la recette.
 
+## Retour à la présentation d’origine
+
+La [révision 536785f4](https://github.com/Commission-Web-FPMs/site-actif/commit/536785f4ef3b066bcca678a08bfc4056c6a2b581)
+reprend la présentation Magellan de `b057949` sur les cinq pages et conserve
+le comportement mobile, les contrôles d’accès et le masquage des identités.
+Le service worker passe en version 5 pour renouveler les ressources du navigateur.
+Les builds [DEV](https://github.com/Commission-Web-FPMs/site-actif/actions/runs/53044621254)
+et [MAIN](https://github.com/Commission-Web-FPMs/site-actif/actions/runs/53045441561)
+ont publié les références `ac39cda` et `39f7604` des branches d’images.
+
+Les vérifications locales couvrent 18 largeurs entre 320 et 1 440 px et les
+cinq écrans sur données de test. Les cinq pages et sept ressources servies
+sur les deux environnements correspondent aux builds. La vérification MAIN
+s’est faite par tunnel local vers le frontend. Les pages et API de recette
+ont renvoyé 401 sans session. Les vérifications statiques restent distinctes
+de la disponibilité de MySQL pendant [l’incident](../incidents/INCIDENT-0011-noeuds.md).
+
 ## État en ligne le 31 décembre à 21 h 59 UTC
 
 Code 0e2d41b, chart DEV 670ba45 et chart MAIN 03a203e. Les deux

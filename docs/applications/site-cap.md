@@ -15,6 +15,24 @@ Le [dépôt CAP de la Commission](https://github.com/Commission-Web-FPMs/site-ca
 
 La première livraison du 31 décembre 2026 utilise [5e46e22](https://github.com/Commission-Web-FPMs/site-cap/commit/5e46e2204355ff30c1d6f6d8fdb5dd0e61c69768) et le [chart 385a281](https://github.com/Commission-Web-FPMs/site-cap-deployment/commit/385a2811113e6e724dc9bf6eed73a94b4025557c). La révision [b4a070c sur develop](https://github.com/Commission-Web-FPMs/site-cap/commit/b4a070ccd5ac224ac047f1537987d1ef2d13d069) revoit l’interface mobile, la recherche, la pagination, le panier, les formulaires et les écrans de gestion. Consulter les révisions effectivement servies avant de tester une fonction.
 
+### Retour à la présentation d’origine
+
+La [révision 9ba8ab0](https://github.com/Commission-Web-FPMs/site-cap/commit/9ba8ab08dc37b4904232ba13b0db5c41385d1bc0)
+rétablit la photo, la navigation, les cartes et le pied de page bleu de
+`5e46e22`. Les formulaires, la recherche, le panier, les contrôles mobiles
+et l’authentification centralisée sont conservés.
+Les builds [DEV](https://github.com/Commission-Web-FPMs/site-cap/actions/runs/53044915181)
+et [MAIN](https://github.com/Commission-Web-FPMs/site-cap/actions/runs/53045512312)
+ont publié les références `b864553` et `6602df3` des branches d’images.
+
+Le contrôle local a couvert 25 pages sur six largeurs dans les deux versions
+et six parcours avec des données de test. L’analyse d’accessibilité automatisée
+n’a relevé aucune violation sur les 50 pages testées. La recette HTTPS a
+couvert les 25 pages de DEV et le refus anonyme sur MAIN. Trois pages MAIN
+ont été vérifiées sur le service statique par tunnel local, sans ouvrir l’accès
+externe. Voir [l’incident sur les nœuds](../incidents/INCIDENT-0011-noeuds.md)
+pour les interruptions ultérieures.
+
 ### État en ligne le 31 décembre à 21 h 59 UTC
 
 Code [f19c0ba](https://github.com/Commission-Web-FPMs/site-cap/commit/f19c0baf82c68e25abec9cd607e156fb57cea875),

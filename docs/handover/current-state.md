@@ -1,24 +1,25 @@
-# État vérifié le 31 décembre 2026 à 21 h 59 UTC
+# État vérifié le 31 décembre 2026 à 22 h 54 UTC
 
-Trois nœuds k0s v1.36.4+k0s et trois instances CNPG prêts. Argo CD 10.8.0,
+Cluster k0s v1.36.4+k0s de trois nœuds, trois instances CNPG, Argo CD 10.8.0,
 Authentik 2026.8.2. Les huit applications étaient synchronisées et saines
-à 21 h 59. L'application root réessayait une révision antérieure après un
-délai TLS sur l'API interne. Contrôler sa révision réellement appliquée
-avant d'annoncer le thème Authentik. [Accès et preuves](../environments.md).
+à 21 h 59. Depuis, l’incident de disponibilité est en cours. Les révisions
+ci-dessous sont celles observées dans les pods. Vérifier les EndpointSlices,
+les [accès HTTPS](../environments.md) et les dépendances avant toute recette.
 
 | Application | Code actif | Chart actif | Situation |
 |---|---|---|---|
 | Carte Fédé MAIN | 585a287e | 16f5ca85 | Domaine historique sur Kubernetes, base active PostgreSQL 18 |
 | Carte Fédé DEV | b1ecff56 | 00fcae45 | SSO de développement isolé |
-| Site Fédé MAIN | 93d267d | d68e365 | 32 pages sur le domaine temporaire, Vercel conservé |
-| Site Fédé DEV | 5302444 | b356853 | 32 pages vérifiées, 9 PDF, alias et responsive |
-| CAP MAIN | f19c0ba | 8bbd200 | Copie PostgreSQL + volume, protégés en lecture seule |
-| CAP DEV | f19c0ba | 385a281 | 203 articles et 14 catégories publics, SSO membre validé |
-| Actif MAIN | 0e2d41b | 03a203e | Copie MySQL protégée, disponibilité des postes en direct |
-| Actif DEV | 0e2d41b | 670ba45 | 9 postes sans noms, SSO membre validé |
+| Site Fédé MAIN | 92a6670 | e452a64 | Présentation d’origine, deux réplicas demandés, Vercel conservé |
+| Site Fédé DEV | 1947af0 | c82a55c | 32 pages vérifiées, 9 PDF, alias et responsive |
+| CAP MAIN | 9ba8ab0 | 8bbd200 | Présentation d’origine, copie protégée en lecture seule |
+| CAP DEV | 9ba8ab0 | 385a281 | 25 pages contrôlées, dépendance à CNPG |
+| Actif MAIN | 536785f4 | def0eff | Cinq pages protégées, reprise MySQL à vérifier |
+| Actif DEV | 536785f4 | 6cd8d41 | Présentation d’origine, reprise MySQL en cours |
 
 CAP et Actif utilisent chacun deux clients OIDC, deux namespaces, des secrets
-et des volumes distincts. Les quatre volumes sont sur un seul nœud. Les
+et des volumes distincts. Les quatre volumes initiaux sont sur un seul nœud.
+Un second volume a été réservé sur un autre nœud pour Actif DEV. Les
 versions sont épinglées par digest dans les branches images. Le [journal](../migration/worklog.md)
 donne les tests de restauration et les déclenchements manuels des CI.
 Aucun domaine n'a basculé, aucune identité réelle n'a été rapprochée.

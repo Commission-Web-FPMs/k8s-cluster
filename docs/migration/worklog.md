@@ -302,3 +302,23 @@
   et à la politique réseau du Job. Aucune création de pod ou de volume
   de supervision à ce stade. Réactiver les charges par paliers une fois
   les nœuds stabilisés. Les ressources déjà en service restent inchangées.
+
+## 2026-12-31 22:54 — Présentations d’origine sur les trois sites
+
+- [Site Fédé](../applications/site-fede.md) DEV `1947af0` et MAIN `92a6670`,
+  charts `c82a55c` et `e452a64`. Les 32 pages par site, deux alias, le 404,
+  les sitemaps et les neuf PDF par empreinte ont été contrôlés. Le bandeau
+  retrouve ses proportions d’origine sur ordinateur. Le titre reste réduit
+  sur mobile pour éviter une coupure. Vérification du clavier, du carrousel,
+  de la navigation et du déclenchement de la vidéo avec un lecteur simulé.
+- [CAP](../applications/site-cap.md) `9ba8ab0` et [Actif](../applications/site-actif.md)
+  `536785f4` sur les branches develop et main. Les empreintes des huit images
+  servies correspondent aux branches de publication. Les pages protégées
+  ont été vérifiées par tunnel temporaire vers chaque service statique,
+  avec refus anonyme en HTTPS. Les contrôles ne modifient aucune identité.
+- À 22 h 50, les deux CAP sont Synced et Healthy. Site Fédé MAIN est Synced
+  et Progressing, l’opération a réussi après deux reprises. Les deux
+  réplicas distincts maintiennent la vitrine durant une perte de nœud isolée.
+  La perte simultanée des deux nœuds à 22 h 53 donne des 503 sur la vitrine
+  et sur CAP DEV. Les trois sites historiques répondent 200 à 22 h 54.
+  Aucun changement des DNS, des sources de données ou du proxy.

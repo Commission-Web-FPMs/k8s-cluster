@@ -8,8 +8,8 @@ La vitrine de la Fédération publie les pages des cercles, commissions et évé
 
 | Environnement | URL | Branche et namespace Argo CD | Code / chart |
 | --- | --- | --- | --- |
-| DEV | [fede-develop](https://fede-develop.web.magellan.fpms.ac.be/) | `develop` · `site-fede-develop` | [5302444](https://github.com/Commission-Web-FPMs/site-fede/commit/53024448e141b2d9c3277914a3be3d0d63102db8) / [b356853](https://github.com/Commission-Web-FPMs/site-fede-deployment/commit/b3568533f08de65dc17f1f4815bb496bd5706097) |
-| MAIN temporaire | [fede-main](https://fede-main.web.magellan.fpms.ac.be/) | `main` · `site-fede-main` | [93d267d](https://github.com/Commission-Web-FPMs/site-fede/commit/93d267d532bbbad6bbf08803d1fe9a0b09e35fb0) / [d68e365](https://github.com/Commission-Web-FPMs/site-fede-deployment/commit/d68e365f7ace2521eaa6692a204cb48bbaf79566) |
+| DEV | [fede-develop](https://fede-develop.web.magellan.fpms.ac.be/) | `develop` · `site-fede-develop` | [1947af0](https://github.com/Commission-Web-FPMs/site-fede/commit/1947af07f93c9baecd85b5ffb180f28060f27dd1) / [c82a55c](https://github.com/Commission-Web-FPMs/site-fede-deployment/commit/c82a55cc623ed9a37f54c948bff3a67f9a76ac4f) |
+| MAIN temporaire | [fede-main](https://fede-main.web.magellan.fpms.ac.be/) | `main` · `site-fede-main` | [92a6670](https://github.com/Commission-Web-FPMs/site-fede/commit/92a6670983536a5add92e6265bc6f9fef75cabdd) / [e452a64](https://github.com/Commission-Web-FPMs/site-fede-deployment/commit/e452a6416c6289232cbe3060649fc55885dea942) |
 | Historique | [fede.fpms.ac.be](https://fede.fpms.ac.be/) | Vercel d’après les en-têtes HTTPS | Révision du domaine de production à confirmer dans Vercel |
 
 Le [workflow de l’application](https://github.com/Commission-Web-FPMs/site-fede/blob/develop/.github/workflows/build.yml) exécute la compilation et les tests avec Node 22 dans Docker, publie sur GHCR et fait modifier `image.tag` par la GitHub App sur la même branche du [dépôt Helm](https://github.com/Commission-Web-FPMs/site-fede-deployment). Il utilise `GITHUB_TOKEN`, `DEPLOY_APP_CLIENT_ID` et `DEPLOY_APP_PRIVATE_KEY` dans GitHub Actions. Aucun secret applicatif n’est requis dans les pods.
@@ -18,7 +18,27 @@ Le [workflow de l’application](https://github.com/Commission-Web-FPMs/site-fed
 
 L’[ApplicationSet](../../manifests/projects/site-fede/application.yaml) suit uniquement `develop` et `main`. Il fournit le nom d’hôte, la règle HTTPRoute et le namespace. La Gateway publique de Traefik transmet au Service sur le port 80. Nginx écoute sur 8080, sans privilèges, avec un système de fichiers en lecture seule et un volume temporaire. Le ServiceAccount ne monte pas de jeton. La NetworkPolicy autorise les entrées de Traefik et interdit les sorties des pods. L’en-tête `X-Robots-Tag` demande aux moteurs de ne pas indexer les deux hôtes temporaires. Ces URL restent publiques.
 
-## Recette
+## Retour à la présentation d’origine
+
+La référence visuelle est la [vitrine avant migration](https://github.com/Commission-Web-FPMs/site-fede/tree/cb9098485de1210779b83fc02e5768a79a608535).
+La composition du bandeau, la photo, les titres et les couleurs ont été
+rétablis. Les adaptations mobiles, le clavier, les alias et les corrections
+de contenu sont conservés. Les exclusions de médias ci-dessous restent en vigueur.
+
+Les builds [DEV](https://github.com/Commission-Web-FPMs/site-fede/actions/runs/53045723085)
+et [MAIN](https://github.com/Commission-Web-FPMs/site-fede/actions/runs/53050015143)
+partagent le même arbre. Empreintes observées sur Kubernetes, respectivement
+`bfb76d3cb190` et `0115abd366fd`. Chaque environnement utilise deux réplicas
+sur deux nœuds distincts. Vérifier les EndpointSlices quand un nœud revient,
+le conteneur peut être prêt avant que le pod reçoive du trafic.
+
+Les 32 pages par hôte, les alias et le statut 404 ont été vérifiés en HTTPS.
+Les 160 contrôles locaux par origine couvrent cinq largeurs de 320 à 1 440 px.
+Les comparaisons à 1 024 et 1 440 px placent le titre et la photo aux mêmes
+coordonnées que sur la référence. À 1 440 px, 0,19 % des pixels du bandeau
+diffèrent. La compression des images et le rendu des polices peuvent varier.
+
+## Recette initiale avant rétablissement du rendu
 
 - Les [tests du site généré](https://github.com/Commission-Web-FPMs/site-fede/blob/develop/tests/site.test.mjs) vérifient les liens et ancres internes, les alias, les PV, les origines et les ressources tierces. Les deux compilations locales donnent zéro erreur, avertissement ou suggestion Astro. Les quatre tests passent sur chaque origine. Les 305 variantes d’images générées localement diffèrent des originaux et le contrôle n’y a détecté aucune balise EXIF. Le scan Gitleaks des modifications ne remonte aucun secret.
 - [GitHub Actions DEV](https://github.com/Commission-Web-FPMs/site-fede/actions/runs/53042448431) et [GitHub Actions MAIN](https://github.com/Commission-Web-FPMs/site-fede/actions/runs/53042870598) ont publié les images. Les deux branches du chart ont passé `helm lint`, `helm template` et un contrôle client de kubectl avec les valeurs de l’ApplicationSet.
