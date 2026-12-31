@@ -117,3 +117,9 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443
 ## Migration des applications
 
 Consulter [l’index de migration](docs/index.md) et [l’état vérifié des applications](docs/handover/current-state.md).
+
+## Supervision
+
+[Grafana](https://grafana.web.magellan.fpms.ac.be/) utilise les groupes Authentik.
+La [documentation de supervision](docs/monitoring.md) décrit les accès, la
+collecte Prometheus, les tableaux GitOps et les contrôles de disponibilité.

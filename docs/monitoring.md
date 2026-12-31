@@ -96,10 +96,22 @@ règles cessent aussi d’être évaluées.
 
 ## Déploiement et exploitation
 
-Le [projet Argo CD dédié](../manifests/monitoring/bootstrap/application.yaml)
-lit [manifests/monitoring](../manifests/monitoring/kustomization.yaml) sur
-`main`. Il ne peut pas créer de rôle Kubernetes. Les droits de découverte
-sont définis séparément dans le socle. Le compte Prometheus peut découvrir
+Deux projets Argo CD séparés lisent `main`. Aucun ne peut créer de rôle
+Kubernetes ou modifier des objets de portée cluster.
+
+- [monitoring-identity](../manifests/monitoring/bootstrap/identity.yaml)
+  se limite au namespace `authentik` et aux types SealedSecret, ConfigMap,
+  Job et NetworkPolicy. Ce projet définit uniquement le
+  [client Grafana](../manifests/monitoring/identity/).
+  Le Job vérifie les permissions de six profils synthétiques dans la même
+  transaction. Un échec annule l’écriture dans la base.
+- [monitoring](../manifests/monitoring/bootstrap/application.yaml)
+  gère exclusivement le namespace `monitoring`. Modifier les tableaux ou la
+  collecte ne relance pas le Job Authentik. Au démarrage, Grafana vérifie
+  en HTTPS l’émetteur OIDC attendu avant d’ouvrir le service. Un arrêt
+  ultérieur d’Authentik n’interrompt pas Grafana.
+
+Les droits de découverte sont définis séparément dans le socle. Le compte Prometheus peut découvrir
 les nœuds et les pods des seuls namespaces d’infrastructure listés. Il peut
 lire les métriques des nœuds et de l’API sans utiliser le proxy des nœuds.
 kube-state-metrics lit les objets d’état du cluster, sans accès aux Secrets,
@@ -123,20 +135,29 @@ promtool check rules manifests/monitoring/prometheus/config/alerts.yml
 promtool test rules scripts/monitoring/tests/alerts.yml
 kubectl --context=comweb-k8s-dev kustomize manifests
 kubectl --context=comweb-k8s-dev apply --dry-run=server -k manifests/monitoring/bootstrap
+kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifests/monitoring/identity
 kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifests/monitoring
 ```
 
 Effectuer les contrôles de contexte ci-dessus dans chaque terminal. Après
-réconciliation, vérifier les deux applications, le hook dans l’historique
+réconciliation, vérifier les trois applications, le hook dans l’historique
 de l’opération et les 17 collecteurs. N’ouvrir le tunnel que sur localhost.
 
 ```sh
-kubectl --context=comweb-k8s-dev -n argocd get application root monitoring
+kubectl --context=comweb-k8s-dev -n argocd get application root monitoring-identity monitoring
 kubectl --context=comweb-k8s-dev -n monitoring get pods,pvc,httproutes
 kubectl --context=comweb-k8s-dev -n monitoring port-forward svc/prometheus 19090:9090
 # Dans un autre terminal
+python3 -B scripts/monitoring/verify.py --port 19090
 python3 -B scripts/monitoring/check.py --prometheus http://127.0.0.1:19090
 ```
+
+Le [contrôle de disponibilité](../scripts/monitoring/verify.py) peut aussi
+s’exécuter sans `--port` pour tester seulement HTTPS, le refus des accès
+anonymes, le départ PKCE et la découverte du fournisseur. Il ne valide pas
+la connexion d’une personne. Avec le tunnel, attendre la première collecte
+de chaque cible et la mise à jour des compteurs Grafana. Le nombre total
+de tableaux inclut ceux éventuellement ajoutés dans l’interface.
 
 Les résultats vides et non finis sont distingués des erreurs. Pour les
 compteurs, attendre au moins deux collectes, davantage pour les requêtes à

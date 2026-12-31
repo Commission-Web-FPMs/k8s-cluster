@@ -345,12 +345,14 @@ def storage():
 def api():
     # L'API est collectée toutes les deux minutes. Dix minutes couvrent cinq mesures.
     selector = 'job="apiserver",' + NODE
+    processes = 'job=~"apiserver|kubelet",' + NODE
+    process_legend = '{{node}} · {{job}}'
     requests = f'rate(apiserver_request_total{{{selector}}}[10m])'
     etcd_ops = f'sum by (operation) (rate(etcd_request_duration_seconds_count{{{selector}}}[10m]))'
     metrics = selector + ',name="v1beta1.metrics.k8s.io"'
     server = 'job="cadvisor",namespace="kube-system",pod=~"metrics-server-.+"'
     return board('comweb-api', 'Kubernetes · API et Metrics Server',
-                 'Suivi de chaque serveur API, de son stockage et de la disponibilité de metrics.k8s.io.', [
+                 'Processus hôtes de k0s, trafic des serveurs API, stockage etcd et disponibilité de metrics.k8s.io.', [
         row('Serveurs API sélectionnés · compteurs sur 10 min'),
         stat('Cibles API joignables',
              f'sum(up{{{selector}}}) / count(kube_node_status_condition{{{NODE},condition="Ready",status="true"}})',
@@ -377,6 +379,19 @@ def api():
               f'topk(10, max by (group,resource) (apiserver_resource_objects{{{selector}}} >= 0))',
               columns={'group': 'Groupe API', 'resource': 'Ressource', 'Value': 'Objets'},
               desc='Maximum des comptages observés par les serveurs, sans additionner les réplicas.'),
+        row('Processus hôtes par nœud · kube-apiserver et kubelet'),
+        graph('Mémoire résidente des processus', f'process_resident_memory_bytes{{{processes}}}',
+              'bytes', legend=process_legend, minval=0,
+              desc='Mémoire physique occupée par chaque processus k0s exécuté sur l’hôte, hors des pods.'),
+        graph('CPU · cœurs consommés sur 10 min', f'rate(process_cpu_seconds_total{{{processes}}}[10m])',
+              legend=process_legend, minval=0,
+              desc='Temps CPU par seconde sur la même fenêtre pour les deux processus. Une valeur de 1 représente un cœur.'),
+        graph('Mémoire allouée sur le tas Go', f'go_memstats_heap_alloc_bytes{{{processes}}}',
+              'bytes', legend=process_legend, minval=0,
+              desc='Mémoire allouée aux objets Go. Comparer son évolution à celle de la mémoire résidente sans les additionner.'),
+        graph('Goroutines par processus', f'go_goroutines{{{processes}}}',
+              legend=process_legend, minval=0,
+              desc='Nombre de goroutines existantes, y compris celles en attente. Comparer les hausses au trafic et à la mémoire.'),
         row('etcd · mesures des serveurs API sélectionnés'),
         graph('Débit vers etcd par opération', etcd_ops, 'ops', legend='{{operation}}', minval=0,
               desc='Opérations sur les pods, nœuds, déploiements et services, moyennées sur 10 min.'),

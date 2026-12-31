@@ -1,12 +1,10 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# bootstrap/ appartient à root. L'application monitoring ne gère aucun
-# objet de portée cluster et n'a pas le droit de créer de RoleBinding.
+# bootstrap/ appartient à root, identity/ à monitoring-identity.
+# Cette application ne peut écrire que dans le namespace monitoring.
 resources:
-  - credentials/authentik.sealed.yaml
   - credentials/monitoring.sealed.yaml
-  - identity/
   - exporters/
   - node-exporter/
   - prometheus/

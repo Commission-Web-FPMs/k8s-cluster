@@ -27,25 +27,15 @@ Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
 sans synchronisation finale. Les sources et [archives](../backup-restore.md)
 ont été conservées.
 
-## Supervision à 21 h 48 UTC
+## Supervision et disponibilité à 22 h 27 UTC
 
-Metrics Server est opérationnel sur les trois nœuds. Déploiement du
-[socle de supervision](../monitoring.md) en cours. Les contrôles applicatifs
-et les migrations sur le même dépôt continuent indépendamment.
+Socle 4a5a8a3 appliqué. Après trois interruptions du nœud de stockage,
+Metrics Server mesure les trois nœuds de nouveau prêts. Le primaire
+PostgreSQL répond. CAP DEV et Site Fédé MAIN répondent 200, Actif DEV
+et Authentik renvoient encore 503. Les deux nouveaux pods Site Fédé DEV
+du chart `c82a55c` sont prêts sur deux nœuds distincts.
 
-## Supervision à 21 h 56 UTC
-
-Socle 4a5a8a3 appliqué. Namespace actif, quota, deux politiques réseau et
-classe de stockage présents. L’application dédiée et ses 21 tableaux ont
-passé la validation locale et l’admission serveur simulée. Contrôler leur
-[réconciliation et les sondes](../monitoring.md) après publication.
-
-## Disponibilité à 22 h 15 UTC
-
-Après un rétablissement des trois nœuds et des trois instances CNPG, le
-nœud du primaire a de nouveau perdu le statut Ready. Les sondes publiques
-de CAP DEV, Actif DEV, Site Fédé MAIN et Authentik renvoient 503. L’opération root
-`90b9c07` réessaie son hook OIDC de recette, aucun pod de supervision
-n’a démarré. Vérifier les services et les [contrôles](../monitoring.md)
-après rétablissement. Les nouvelles préférences de placement concernent
-uniquement Grafana, son provisionnement et Prometheus.
+L’opération root `90b9c07` attend MySQL. La [supervision](../monitoring.md)
+n’a pas démarré. Les projets séparés `monitoring-identity` et `monitoring`
+ont passé la simulation côté serveur. Vérifier leur réconciliation, le
+fournisseur OIDC et la collecte une fois les services stabilisés.

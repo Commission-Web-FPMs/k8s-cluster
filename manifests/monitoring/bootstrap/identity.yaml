@@ -1,0 +1,46 @@
+# Le provisionnement OIDC possède son propre cycle de synchronisation.
+# Un changement de dashboard ne doit pas démarrer un processus Authentik.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitoring-identity
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/k8s-cluster.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: authentik
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: ConfigMap}
+    - {group: batch, kind: Job}
+    - {group: bitnami.com, kind: SealedSecret}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-identity
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: monitoring-identity
+  source:
+    repoURL: https://github.com/Commission-Web-FPMs/k8s-cluster.git
+    targetRevision: main
+    path: manifests/monitoring/identity
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: authentik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff: {duration: 30s, factor: 2, maxDuration: 2m}
+    syncOptions:
+      - PruneLast=true
+      - FailOnSharedResource=true

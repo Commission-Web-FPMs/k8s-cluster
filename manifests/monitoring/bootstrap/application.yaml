@@ -9,9 +9,6 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: monitoring
-    # Le Job de provisionnement OIDC s'exécute auprès du fournisseur.
-    - server: https://kubernetes.default.svc
-      namespace: authentik
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
     - {group: "", kind: ConfigMap}
@@ -20,7 +17,6 @@ spec:
     - {group: "", kind: PersistentVolumeClaim}
     - {group: apps, kind: Deployment}
     - {group: apps, kind: DaemonSet}
-    - {group: batch, kind: Job}
     - {group: bitnami.com, kind: SealedSecret}
     - {group: gateway.networking.k8s.io, kind: HTTPRoute}
     - {group: networking.k8s.io, kind: NetworkPolicy}
@@ -31,7 +27,7 @@ metadata:
   name: monitoring
   namespace: argocd
   annotations:
-    argocd.argoproj.io/sync-wave: "5"
+    argocd.argoproj.io/sync-wave: "6"
 spec:
   project: monitoring
   source:

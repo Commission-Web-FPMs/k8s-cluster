@@ -252,3 +252,25 @@
   directs restent nécessaires. Promotions des sites suspendues.
 - Validation locale de 21 tableaux (403 requêtes, 19 sélecteurs) et de
   18 règles, dont simulations de perte de cibles et de pression soutenue.
+
+## 2026-12-31 22:27 — Isolation de la supervision et disponibilité de la vitrine
+
+- Nouvelle interruption du nœud de stockage à 22 h 22, sans Job OIDC actif.
+  Les trois nœuds et le primaire ont repris, la pression complète d’E/S sur
+  une minute reste supérieure à 70 % sur ce nœud. Aucune hypothèse sur le
+  matériel n’a été validée.
+- Vitrine DEV `1947af0`, 32 pages, deux alias et 404 conformes en HTTPS
+  avant la nouvelle interruption. La navigation a été interrompue sur un
+  503. Chart DEV `c82a55c`, deux réplicas sur des hôtes différents, sans
+  changement d’image ou d’URL. Les deux nouveaux pods sont prêts.
+- Isolation de la configuration OIDC pour ne pas relancer Authentik lors
+  d’un changement de tableau. L’admission côté serveur a accepté les
+  22 objets du socle, les 23 de supervision et les quatre du client OIDC.
+  Le projet existant utilise l’application côté client. La première
+  simulation côté serveur sur ce projet a rencontré un conflit de gestion
+  de champs. La simulation avec le mode du contrôleur a réussi sans forcer
+  l’écriture. Les deux enveloppes ont été validées sans changer de contenu.
+- Huit tests de démarrage sur réponses simulées de l’émetteur. Contrôle
+  local des agrégats Grafana après quatre connexions et sept refus, sans
+  données personnelles. Validation promtool de 414 requêtes et 19 sélecteurs
+  des tableaux, et de 18 règles. Mesures réelles encore à vérifier.

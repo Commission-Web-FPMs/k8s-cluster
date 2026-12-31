@@ -250,6 +250,11 @@ def authentik():
 
 def monitoring():
     kept = "scrape_samples_post_metric_relabeling"
+    # Les compteurs de connexion apparaissent au premier événement. Garder
+    # l'absence de mesure quand la collecte elle-même ne fonctionne plus.
+    grafana_zero = '0 * min(up{job="grafana"} == 1)'
+    oidc = '{job="grafana",client="auth.client.generic_oauth"}'
+    session = '{job="grafana",client="auth.client.session"}'
     blocks = "prometheus_tsdb_storage_blocks_bytes"
     wal = "prometheus_tsdb_wal_storage_size_bytes"
     head = "prometheus_tsdb_head_chunks_storage_size_bytes"
@@ -319,10 +324,25 @@ def monitoring():
         stat("Collecte Grafana", 'min(up{job="grafana"})',
              color="red", thresholds=[(1, "green")], mapping={0: "Échec", 1: "OK"}),
         stat("Tableaux de bord Grafana", "sum(grafana_stat_totals_dashboard)", color="blue"),
-        stat("Utilisateurs actifs", "sum(grafana_stat_active_users)", color="blue",
-             desc="Compteur agrégé de Grafana. Il ne représente pas les sessions ouvertes en temps réel."),
+        stat("Comptes actifs · 30 j", "sum(grafana_stat_active_users)", color="blue",
+             desc="Comptes actifs sur 30 jours, limités à la durée de vie de la base temporaire du pod."),
         stat("Trafic vers Grafana",
              'sum(rate(traefik_service_requests_total{app_namespace="monitoring"}[$__rate_interval]))', "reqps"),
+        row("Accès à Grafana"),
+        stat("Lecteurs actifs", "sum(grafana_stat_totals_active_viewers)", color="blue"),
+        stat("Éditeurs actifs", "sum(grafana_stat_totals_active_editors)", color="blue"),
+        stat("Administrateurs actifs", "sum(grafana_stat_totals_active_admins)", thresholds=[(1, "red")],
+             desc="Aucun groupe Authentik ne reçoit le rôle Admin."),
+        stat("Tableaux publics", "sum(grafana_stat_totals_public_dashboard)", thresholds=[(1, "red")]),
+        graph("Connexions OIDC depuis le démarrage de Grafana", [
+            (f"sum(grafana_authn_authn_successful_login_total{oidc}) or ({grafana_zero})", "Réussies"),
+            (f"sum(grafana_authn_authn_failed_login_total{oidc}) or ({grafana_zero})", "Refusées par Grafana"),
+        ], minval=0, desc="Compteurs réinitialisés au redémarrage. Les refus par Authentik avant le retour "
+                        "dans Grafana ne figurent pas dans les refus de Grafana."),
+        graph("Requêtes authentifiées par session Grafana",
+              f"sum(rate(grafana_authn_authn_successful_authentication_total{session}[$__rate_interval])) "
+              f"or ({grafana_zero})", "reqps", legend="Requêtes", minval=0,
+              desc="Plusieurs requêtes peuvent provenir d’une même session. Aucun identifiant n’est collecté."),
         graph("Requêtes Prometheus simultanées", "prometheus_engine_queries",
               legend="Requêtes en cours ou en attente", minval=0),
         graph("Durée depuis le démarrage", 'time() - process_start_time_seconds{job=~"grafana|prometheus"}',

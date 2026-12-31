@@ -40,8 +40,8 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: grafana
-          image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
-          securityContext:
+          image: &grafana grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+          securityContext: &restricted
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
@@ -74,6 +74,24 @@ spec:
             - {name: config, mountPath: /etc/grafana/provisioning/dashboards/comweb.yaml, subPath: dashboards.yaml, readOnly: true}
             - {name: credentials, mountPath: /etc/grafana/credentials, readOnly: true}
             - {name: dashboards, mountPath: /etc/grafana/dashboards, readOnly: true}
+      # Les deux applications Argo CD avancent indépendamment. Vérifier
+      # l'émetteur publié avant le premier démarrage, sans monter de secret.
+      # Une panne ultérieure du fournisseur ne coupe pas les sessions en cours.
+      initContainers:
+        - name: verifier-emetteur
+          image: *grafana
+          securityContext: *restricted
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              discovery=$(curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+                --connect-timeout 5 --max-time 12 --max-filesize 131072 \
+                --retry 5 --retry-all-errors --retry-delay 10 \
+                https://auth.fede.fpms.ac.be/application/o/grafana/.well-known/openid-configuration)
+              printf '%s' "$discovery" | grep -Eq '"issuer"[[:space:]]*:[[:space:]]*"https://auth[.]fede[.]fpms[.]ac[.]be/application/o/grafana/"'
       volumes:
         # Les sessions SQLite sont temporaires. Les définitions viennent de Git.
         - name: data

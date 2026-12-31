@@ -10,7 +10,7 @@ import subprocess
 
 CONTEXT = "comweb-k8s-dev"
 CONFIG = str(Path.home() / ".kube/config.old")
-DIRECTORY = Path(__file__).resolve().parents[2] / "manifests/monitoring/credentials"
+DIRECTORY = Path(__file__).resolve().parents[2] / "manifests/monitoring"
 NAME = "grafana-authentik"
 SEAL = ["kubeseal", "--kubeconfig", CONFIG, "--context", CONTEXT,
         "--controller-namespace", "sealed-secrets", "--controller-name", "sealed-secrets-controller"]
@@ -37,7 +37,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rotate", action="store_true", help="remplacer les deux enveloppes existantes")
     args = parser.parse_args()
-    paths = {ns: DIRECTORY / f"{ns}.sealed.yaml" for ns in ("authentik", "monitoring")}
+    paths = {"authentik": DIRECTORY / "identity/authentik.sealed.yaml",
+             "monitoring": DIRECTORY / "credentials/monitoring.sealed.yaml"}
     if any(p.exists() for p in paths.values()) and not args.rotate:
         raise SystemExit("Enveloppes existantes. Utiliser --rotate pour un renouvellement coordonné.")
     if subprocess.check_output(["kubectl", "--kubeconfig", CONFIG, "config", "current-context"],
@@ -58,8 +59,8 @@ def main():
                "bootstrap-password": secrets.token_hex(48)}
     # Ne rien écrire, même chiffré, avant validation des deux enveloppes.
     results = [sealed("authentik", oidc), sealed("monitoring", grafana)]
-    DIRECTORY.mkdir(parents=True, exist_ok=True)
     for path, data in zip(paths.values(), results):
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         print(path.name, "validé par le contrôleur")
 

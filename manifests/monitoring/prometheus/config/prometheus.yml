@@ -52,7 +52,8 @@ scrape_configs:
       # 27 000 séries par nœud. Garder les moyennes des objets usuels.
       - source_labels: [__name__, resource]
         regex: "(apiserver_(request_total|current_inflight_requests|current_inqueue_requests|resource_objects|storage_size_bytes)|\
-          aggregator_unavailable_apiservice(_total)?|etcd_request_errors_total);.*|\
+          aggregator_unavailable_apiservice(_total)?|etcd_request_errors_total|process_(resident_memory_bytes|cpu_seconds_total)|\
+          go_(memstats_heap_alloc_bytes|goroutines));.*|\
           (apiserver|etcd)_request_duration_seconds_(count|sum);(pods|nodes|deployments|services)"
         action: keep
       - source_labels: [__name__, verb]
@@ -73,7 +74,8 @@ scrape_configs:
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: "kubelet_(running_pods|running_containers|volume_stats_(available_bytes|capacity_bytes|used_bytes|inodes|inodes_free)|\
-          runtime_operations_(errors_)?total|pod_start_sli_duration_seconds_bucket|pleg_last_seen_seconds|certificate_manager_(client|server)_ttl_seconds)"
+          runtime_operations_(errors_)?total|pod_start_sli_duration_seconds_bucket|pleg_last_seen_seconds|certificate_manager_(client|server)_ttl_seconds)|\
+          process_(resident_memory_bytes|cpu_seconds_total)|go_(memstats_heap_alloc_bytes|goroutines)"
         action: keep
 
   - job_name: kubelet-resource
@@ -322,7 +324,11 @@ scrape_configs:
       password_file: /etc/prometheus/auth/metrics-password
     metric_relabel_configs:
       - source_labels: [__name__]
-        regex: 'grafana_(build_info|stat_totals_dashboard|stat_active_users)|process_(resident_memory_bytes|cpu_seconds_total|start_time_seconds)|go_memstats_heap_alloc_bytes'
+        # Compteurs par mécanisme de connexion uniquement. Exclure les
+        # séries d'activité par utilisateur, y compris les noms de comptes.
+        regex: "grafana_(build_info|stat_totals_(dashboard|active_(editors|viewers|admins)|public_dashboard)|stat_active_users|\
+          authn_authn_((successful|failed)_login|successful_authentication)_total)|\
+          process_(resident_memory_bytes|cpu_seconds_total|start_time_seconds)|go_memstats_heap_alloc_bytes"
         action: keep
 
   # Seuls ces domaines publics sont sondés. Les MAIN protégés doivent

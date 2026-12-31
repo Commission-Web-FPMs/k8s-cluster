@@ -27,6 +27,12 @@ spec:
                 labelSelector:
                   matchLabels: {app.kubernetes.io/name: authentik}
                 topologyKey: kubernetes.io/hostname
+            - weight: 100
+              podAffinityTerm:
+                namespaces: [comweb-db]
+                labelSelector:
+                  matchLabels: {cnpg.io/cluster: comweb-db, cnpg.io/instanceRole: primary}
+                topologyKey: kubernetes.io/hostname
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

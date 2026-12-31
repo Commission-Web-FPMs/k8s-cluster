@@ -6,8 +6,8 @@ sont indépendantes et liées chacune au nom et au namespace de destination.
 
 | Namespace | Champs | Consommateur |
 | --- | --- | --- |
-| authentik | `client-id`, `client-secret` | Job de configuration du seul client Grafana |
-| monitoring | `client-id`, `client-secret`, `secret-key`, `bootstrap-password`, `metrics-password` | Grafana. Prometheus monte uniquement `metrics-password`. |
+| [authentik](../identity/authentik.sealed.yaml) | `client-id`, `client-secret` | Job de configuration du seul client Grafana |
+| [monitoring](monitoring.sealed.yaml) | `client-id`, `client-secret`, `secret-key`, `bootstrap-password`, `metrics-password` | Grafana. Prometheus monte uniquement `metrics-password`. |
 
 L’administrateur interne permet la synchronisation des rôles entre deux
 connexions. Sans administrateur, Grafana 13.4.1 a refusé la rétrogradation
@@ -26,7 +26,8 @@ Le mot de passe de collecte ne permet que la lecture interne de `/metrics`.
    [Deployment](../grafana/deployment.yaml). Vérifier que les deux manifestes
    contiennent exclusivement du contenu chiffré sous `spec.encryptedData`.
    Rendre Kustomize, valider côté serveur et publier ensemble ces trois changements.
-4. Contrôler la synchronisation des deux SealedSecrets, le remplacement du
+4. Contrôler les applications Argo CD `monitoring-identity` et `monitoring`,
+   la synchronisation des deux SealedSecrets, le remplacement du
    pod Grafana, le succès du hook `grafana-oidc`, la connexion et la cible
    de collecte Grafana. La route existante reste protégée durant la rotation.
    En cas de panne, corriger la configuration et resceler. Ne pas réactiver

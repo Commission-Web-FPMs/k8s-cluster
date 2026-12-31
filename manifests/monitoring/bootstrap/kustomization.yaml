@@ -8,3 +8,4 @@ resources:
   - prometheus-rbac.yaml
   - kube-state-metrics-rbac.yaml
   - application.yaml
+  - identity.yaml

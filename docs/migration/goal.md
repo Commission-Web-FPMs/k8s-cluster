@@ -9,6 +9,12 @@
   images. Conserver les anciens historiques de manière privée.
 - Le mandat inclut le thème [Authentik de la Commission](https://github.com/Commission-Web-FPMs/authentik-theme),
   l’amélioration des interfaces mobiles et le contrôle de confidentialité.
+- Reprendre l’identité visuelle d’origine de Site Fédé, CAP et Actif.
+  Conserver les améliorations de navigation, d’accessibilité et d’affichage
+  sur mobile ainsi que les protections des données.
+- Ajouter la [supervision GitOps](../monitoring.md) avec Metrics Server,
+  Prometheus et Grafana, des tableaux adaptés aux applications et au cluster,
+  un stockage borné et un accès limité par groupes Authentik.
 - Présenter les vrais contenus publics en DEV. Utiliser les copies restaurées
   dans les MAIN protégés, sans transfert du trafic ni des écritures courantes.
 - La republication des nouveaux documents et médias de la vitrine est limitée
