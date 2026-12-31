@@ -6,5 +6,5 @@ kind: Kustomization
 resources:
   - credentials/monitoring.sealed.yaml
   - dashboards/
-  # Premier amorçage pendant INCIDENT-0011. Activer ensuite les collecteurs,
-  # Prometheus et Grafana par étapes après contrôle des nœuds.
+  - node-exporter/
+  - exporters/

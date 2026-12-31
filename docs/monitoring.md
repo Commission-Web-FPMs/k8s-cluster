@@ -22,7 +22,8 @@ Il faut limiter la collecte et son historique, et surveiller le disque de
 l’hôte ainsi que le processus qui stocke les séries.
 
 Au premier placement du volume, le planificateur préfère un nœud différent
-du primaire PostgreSQL pour le journal de Prometheus. Grafana préfère un
+du primaire PostgreSQL et, si possible, du serveur de dépôts Argo CD
+pour le journal de Prometheus. Grafana préfère un
 autre nœud que Prometheus et le worker Authentik. Le Job OIDC évite si
 possible les nœuds qui hébergent Authentik. Ces préférences ne déplacent
 aucun volume existant et laissent le planificateur choisir un autre nœud
