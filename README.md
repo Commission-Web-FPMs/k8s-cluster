@@ -113,3 +113,7 @@ kubectl -n argocd port-forward svc/argocd-server 8443:443
 
 # https://localhost:8443
 ```
+
+## Migration des applications
+
+Consulter [l’index de migration](docs/index.md) et [l’état vérifié des applications](docs/handover/current-state.md).
