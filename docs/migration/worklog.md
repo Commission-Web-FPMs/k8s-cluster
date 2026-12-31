@@ -274,3 +274,19 @@
   local des agrégats Grafana après quatre connexions et sept refus, sans
   données personnelles. Validation promtool de 414 requêtes et 19 sélecteurs
   des tableaux, et de 18 règles. Mesures réelles encore à vérifier.
+
+## 2026-12-31 22:36 — Placement de la configuration OIDC de recette
+
+- À 22 h 30, nouvelle interruption du nœud de stockage. Site Fédé DEV
+  continue à répondre 200, MAIN renvoie 503. Le chart MAIN `adfba99`
+  reprend les deux réplicas sur des hôtes distincts.
+- Le serveur et le worker Authentik ont repris. À 22 h 35, échec de
+  l’opération root `90b9c07` après cinq réessais. Le Job
+  `commission-preview-oidc` pour CAP et Actif a dépassé son délai sur le
+  nœud du primaire. Le renouvellement des pods de recette est en cours.
+- Le Job préfère désormais les nœuds sans serveur ou worker Authentik et
+  sans primaire CNPG. Réservation de 256 Mio, limite inchangée de 384 Mio.
+  Comparaison des 159 objets du rendu avec `dc4ffdb`, seuls ces deux champs
+  diffèrent. Aucune modification du fournisseur, des clients, des groupes,
+  des permissions ou des données. Simulation de création du Job avec nom
+  temporaire acceptée par le serveur. Aucune suppression manuelle.

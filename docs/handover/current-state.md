@@ -39,3 +39,8 @@ L’opération root `90b9c07` attend MySQL. La [supervision](../monitoring.md)
 n’a pas démarré. Les projets séparés `monitoring-identity` et `monitoring`
 ont passé la simulation côté serveur. Vérifier leur réconciliation, le
 fournisseur OIDC et la collecte une fois les services stabilisés.
+
+À 22 h 35 UTC, l’opération `90b9c07` a épuisé ses cinq réessais sur
+`commission-preview-oidc`. Le serveur et le worker Authentik répondent de
+nouveau. La version `dc4ffdb` de la supervision est publiée. Vérifier le
+nouveau placement du Job de recette, ses résultats et l’opération suivante.
