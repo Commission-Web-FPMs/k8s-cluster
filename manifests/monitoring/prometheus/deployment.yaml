@@ -37,6 +37,14 @@ spec:
                 labelSelector:
                   matchLabels: {cnpg.io/cluster: comweb-db, cnpg.io/instanceRole: primary}
                 topologyKey: kubernetes.io/hostname
+            # Après une bascule PostgreSQL, le nœud du fournisseur
+            # d'identité peut encore subir des démarrages à froid.
+            - weight: 90
+              podAffinityTerm:
+                namespaces: [authentik]
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: authentik, app.kubernetes.io/component: worker}
+                topologyKey: kubernetes.io/hostname
             - weight: 80
               podAffinityTerm:
                 labelSelector:

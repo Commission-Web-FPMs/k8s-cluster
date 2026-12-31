@@ -65,3 +65,12 @@ en place correspondent à Git. Les deux MySQL répondent sur des nœuds
 distincts. Les deux API DEV et le SSO ont répondu 200. Les opérations
 PostSync de la racine restent à surveiller. Le déploiement du client
 Grafana, puis celui de la collecte et de la route, restent à confirmer.
+
+## Supervision à 23 h 23 UTC
+
+Client Grafana créé et contrôlé dans Authentik. L’application
+`monitoring-identity` est saine. Les trois agents de nœud répondent.
+Les sondes et kube-state-metrics sont affectés au nœud de l’ancien primaire
+et n’ont pas encore démarré. Le point d’écriture PostgreSQL est passé sur
+un autre nœud à 23 h 19. Contrôler à nouveau les trois instances et le SSO.
+Vérifier le placement des deux collecteurs avant la suite du déploiement.

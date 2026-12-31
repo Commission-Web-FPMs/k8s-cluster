@@ -8,7 +8,9 @@ affichés ni conservés. Les contrôles OIDC s'arrêtent au formulaire Authentik
 import argparse
 from collections import Counter
 from http.client import HTTPException, HTTPSConnection
+from http.cookies import CookieError, SimpleCookie
 import json
+import re
 import sys
 from urllib.parse import parse_qs, urlsplit
 
@@ -18,7 +20,44 @@ from check import DASHBOARDS, Invalid, Prometheus, read_dashboards
 GRAFANA = "grafana.web.magellan.fpms.ac.be"
 AUTHENTIK = "auth.fede.fpms.ac.be"
 ISSUER = f"https://{AUTHENTIK}/application/o/grafana/"
-PROBES = 19
+
+
+def expected_probes():
+    """Contrats publics à comparer aux cibles effectives de Prometheus."""
+    domain = "web.magellan.fpms.ac.be"
+    probes = {
+        ("authentik", "web"): (f"https://{AUTHENTIK}/-/health/ready/", "https_200"),
+        ("authentik", "oidc"): (ISSUER + ".well-known/openid-configuration", "https_grafana_oidc"),
+        ("argocd", "web"): (f"https://argocd.{domain}/healthz", "https_200"),
+        ("monitoring", "web"): (f"https://{GRAFANA}/api/health", "https_grafana_health"),
+        ("monitoring", "access"): (f"https://{GRAFANA}/api/search?limit=1", "https_401"),
+    }
+    for env in ("develop", "main"):
+        probes[f"site-fede-{env}", "web"] = (f"https://fede-{env}.{domain}/", "https_200")
+    for env, host in (("dev", "carte-dev"), ("main", "carte")):
+        base = f"https://{host}.fede.fpms.ac.be"
+        probes[f"carte-fede-{env}", "web"] = (base + "/", "https_200")
+        probes[f"carte-fede-{env}", "api"] = (base + "/api/health", "https_json_ok")
+        for app, module in (("cap", "https_json_ok"), ("actif", "https_actif_ready")):
+            namespace = f"site-{app}-{env}"
+            base = f"https://{app}-{env}.{domain}"
+            probes[namespace, "web"] = (base + "/", "https_200" if env == "dev" else "https_401")
+            probes[namespace, "api"] = (base + "/api/ready", module if env == "dev" else "https_401")
+    return probes
+
+
+PROBES = len(expected_probes())
+COMPONENTS = {
+    "argocd": {"application-controller", "applicationset-controller", "dex-server",
+               "notifications-controller", "repo-server", "server"},
+    "authentik": {"server", "worker"},
+}
+NODE_JOBS = {"apiserver", "kubelet", "kubelet-resource", "kubelet-probes",
+             "cadvisor", "node-exporter", "traefik"}
+MINIMUM = {**{job: 3 for job in NODE_JOBS}, "blackbox": PROBES,
+           **{job: len(parts) for job, parts in COMPONENTS.items()}, "cnpg": 3, "coredns": 2,
+           "kube-state-metrics": 1, "cnpg-operator": 1, "sealed-secrets": 1,
+           "grafana": 1, "prometheus": 1}
 
 
 def require(condition, reason):
@@ -41,15 +80,19 @@ def request(host, path, expected=(200,)):
 def verify_https():
     headers, body = request(GRAFANA, "/api/health")
     require(json.loads(body)["database"] == "ok", "Base Grafana indisponible")
-    require(headers.get("Strict-Transport-Security"), "HSTS absent")
+    hsts = headers.get("Strict-Transport-Security", "")
+    require(re.search(r"(?:^|;)\s*max-age\s*=\s*[1-9][0-9]*\s*(?:;|$)", hsts, re.I),
+            "HSTS absent ou désactivé")
     for path in ("/api/user", "/api/search", "/api/dashboards/uid/comweb-home",
                  "/api/datasources", "/api/datasources/uid/prometheus",
                  "/api/datasources/proxy/uid/prometheus/api/v1/targets", "/api/org/users", "/metrics"):
         request(GRAFANA, path, (401, 403))
-    for path in ("/", "/d/comweb-home/", "/login"):
+    for path, dest in (("/", "/login"), ("/d/comweb-home/", "/login"),
+                       ("/login", "/login/generic_oauth")):
         headers, _ = request(GRAFANA, path, (301, 302, 303, 307, 308))
         target = urlsplit(headers["Location"])
-        require(target.hostname in (None, GRAFANA, AUTHENTIK) and target.scheme in ("", "https"),
+        require((target.scheme, target.netloc) in (("", ""), ("https", GRAFANA))
+                and target.path == dest,
                 "Redirection Grafana inattendue")
     print("Grafana accessible en HTTPS, accès anonymes aux données refusés")
 
@@ -64,47 +107,97 @@ def verify_https():
         require(params[key] == [value], f"Paramètre OIDC incorrect pour {key}")
     require(params["state"] and len(params["code_challenge"][0]) == 43, "État ou PKCE absent")
     require(set(params["scope"][0].split()) == {"openid", "profile", "email"}, "Scopes incorrects")
-    cookies = headers.get_all("Set-Cookie", [])
-    require(len(cookies) >= 2 and all("secure" in c.lower() and "httponly" in c.lower() for c in cookies),
-            "Cookies de connexion insuffisamment protégés")
+    cookies = SimpleCookie()
+    for value in headers.get_all("Set-Cookie", []):
+        cookies.load(value)
+    for name in ("oauth_state", "oauth_code_verifier"):
+        cookie = cookies.get(name)
+        require(cookie and cookie.value and cookie["secure"] and cookie["httponly"]
+                and cookie["path"] == "/" and not cookie["domain"]
+                and cookie["samesite"].lower() == "lax", "Cookie de connexion absent ou mal protégé")
     headers, _ = request(AUTHENTIK, target.path + "?" + target.query, (302, 303, 307))
     flow = urlsplit(headers["Location"])
-    require(flow.hostname in (None, AUTHENTIK) and flow.scheme in ("", "https")
+    require((flow.scheme, flow.netloc) in (("", ""), ("https", AUTHENTIK))
             and flow.path.startswith("/if/flow/"), "Parcours Authentik inattendu")
     discovery = json.loads(request(AUTHENTIK, "/application/o/grafana/.well-known/openid-configuration")[1])
     require(discovery["issuer"] == ISSUER and discovery["jwks_uri"] == ISSUER + "jwks/",
             "Émetteur OIDC ou URL des clés incorrecte")
+    require(discovery["end_session_endpoint"] == ISSUER + "end-session/"
+            and "S256" in discovery["code_challenge_methods_supported"],
+            "Déconnexion OIDC ou prise en charge de PKCE incorrecte")
     for key, path in (("authorization_endpoint", "authorize"), ("token_endpoint", "token"),
                       ("userinfo_endpoint", "userinfo")):
         require(discovery[key] == f"https://{AUTHENTIK}/application/o/{path}/", f"URL incorrecte pour {key}")
     keys = json.loads(request(AUTHENTIK, "/application/o/grafana/jwks/")[1])["keys"]
-    require(keys and all("d" not in key for key in keys), "Jeu de clés publiques incorrect")
+    require(all("d" not in key for key in keys)
+            and any(key.get("use", "sig") == "sig" and key.get("kid") and key.get("kty") == "RSA"
+                    and key.get("n") and key.get("e") for key in keys),
+            "Jeu de clés publiques incorrect")
     print("Authentik accessible, découverte OIDC et redirection PKCE S256 vérifiées sans session")
 
 
-def verify_collection(api):
-    targets = api.get("targets", {"state": "active"})["activeTargets"]
+def verify_inventory(targets):
     jobs = Counter(t["scrapePool"] for t in targets)
     missing = Counter(t["scrapePool"] for t in targets if t["health"] != "up")
     print(f"{len(jobs)} collecteurs, {len(targets)} cibles, {sum(missing.values())} indisponibles")
     require(not missing, "Cibles indisponibles dans " + ", ".join(sorted(missing)))
-    require(len(jobs) == 17 and jobs["blackbox"] == PROBES, "Inventaire des collecteurs incomplet")
+    for job, minimum in MINIMUM.items():
+        require(jobs[job] >= minimum, f"Inventaire incomplet pour {job} ({jobs[job]}/{minimum})")
+    # Un doublon pendant un déploiement ne doit pas masquer un nœud absent.
+    by_node = {job: {t["labels"]["node"] for t in targets if t["scrapePool"] == job}
+               for job in NODE_JOBS}
+    for job, nodes in by_node.items():
+        require(nodes == by_node["kubelet"] and len(nodes) == 3, f"Couverture des nœuds incomplète pour {job}")
+    for job, expected in COMPONENTS.items():
+        present = {t["labels"].get("component") for t in targets if t["scrapePool"] == job}
+        require(expected <= present, f"Composants absents de {job} — {', '.join(sorted(expected - present))}")
+
+    # Le label instance ne contient pas le chemin. Vérifier aussi les paramètres
+    # transmis à l'exporteur, y compris la requête intégrée à l'URL de Grafana.
+    probes = expected_probes()
+    for target in targets:
+        if target["scrapePool"] != "blackbox":
+            continue
+        labels = target["labels"]
+        key = (labels.get("namespace"), labels.get("endpoint"))
+        require(key in probes, "Sonde HTTPS inconnue ou en double")
+        url, module = probes.pop(key)
+        params = parse_qs(urlsplit(target.get("scrapeUrl", "")).query, keep_blank_values=True)
+        require(labels.get("instance") == urlsplit(url).hostname and labels.get("module") == module
+                and params.get("target") == [url] and params.get("module") == [module],
+                f"URL ou module incorrect pour la sonde {key[0]}/{key[1]}")
+    require(not probes, "Sondes HTTPS manquantes")
+
+
+def verify_collection(api):
+    verify_inventory(api.get("targets", {"state": "active"})["activeTargets"])
     rules = [r for g in api.get("rules", {"type": "alert"})["groups"] for r in g["rules"]]
     require(len(rules) == 18 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
     count = len(read_dashboards(DASHBOARDS))
     for expr, expected in (
         ("sum(probe_success)", PROBES),
         ('sum(kube_node_status_condition{condition="Ready",status="true"})', 3),
+        ('count(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 3),
         ('max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 0),
         ("prometheus_config_last_reload_successful", 1),
+        ("prometheus_tsdb_retention_limit_bytes", 4 * 1024**3),
+        ("prometheus_tsdb_retention_limit_seconds", 15 * 86400),
+        ("prometheus_tsdb_compactions_failed_total", 0),
+        ("prometheus_tsdb_wal_writes_failed_total", 0),
+        # Le compteur global inclut les éventuels essais des éditeurs.
         ("sum(grafana_stat_totals_dashboard)", count),
         ('count(node_filesystem_avail_bytes{mountpoint="/nodefs"} > 0)', 3),
         ("count(node_pressure_io_stalled_seconds_total)", 3),
+        ("count(node_pressure_memory_stalled_seconds_total)", 3),
         ("sum(1 - node_scrape_collector_success)", 0),
     ):
         series = api.get("query", {"query": expr})["result"]
-        require(len(series) == 1 and float(series[0]["value"][1]) == expected,
-                f"Vérifier {expr} (valeur attendue {expected})")
+        require(len(series) == 1, f"Vérifier le nombre de séries pour {expr}")
+        value = float(series[0]["value"][1])
+        if expr == "sum(grafana_stat_totals_dashboard)":
+            require(value >= count, f"Moins de {count} tableaux dans Grafana")
+        else:
+            require(value == expected, f"Vérifier {expr} (valeur attendue {expected})")
     print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
 
 
@@ -124,5 +217,5 @@ if __name__ == "__main__":
         main()
     except Invalid as error:
         sys.exit(f"Échec — {error}")
-    except (OSError, HTTPException, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
+    except (OSError, HTTPException, CookieError, AttributeError, IndexError, KeyError, TypeError, ValueError) as error:
         sys.exit(f"Vérifier les routes et le tunnel local ({type(error).__name__})")
