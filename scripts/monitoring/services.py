@@ -22,11 +22,17 @@ def resources(selector, group="pod"):
 
 
 def probe(namespace):
-    target = f'{{job="blackbox",namespace="{namespace}",endpoint="web"}}'
-    return stat("Sonde HTTPS",
-                f"min(probe_success{target} or (0 * up{target}))",
+    target = f'{{job="blackbox",namespace="{namespace}"}}'
+    checks = {
+        "authentik": "Disponibilité du SSO et émetteur OIDC du client Grafana.",
+        "monitoring": "Santé de Grafana et refus d’accès à la recherche sans session.",
+        "argocd": "Disponibilité du serveur Argo CD.",
+    }
+    return stat("Sondes HTTPS",
+                f"min by (endpoint) (probe_success{target} or (0 * up{target}))",
+                legend="{{endpoint}}",
                 color="red", thresholds=[(1, "green")], mapping={0: "Échec", 1: "OK"},
-                desc="Test depuis le cluster via le domaine public avec validation du certificat.")
+                desc=checks[namespace] + " Test depuis le cluster avec validation du certificat.")
 
 
 def databases():

@@ -62,6 +62,91 @@ def overview():
     ], tags=["accueil"])
 
 
+def timeline(title, series, labels, height, desc):
+    # Conserver les requêtes temporelles de graph, avec le rendu natif des états discrets.
+    panel = graph(title, series, w=24, h=height, desc=desc)
+    panel["type"] = "state-timeline"
+    values = {
+        "1": {"index": 0, "text": labels[0], "color": "green"},
+        "0": {"index": 1, "text": labels[1], "color": "red"},
+        "-1": {"index": 2, "text": "Sans mesure", "color": "#8995A5"},
+    }
+    panel["fieldConfig"]["defaults"].update(
+        mappings=[{"type": "value", "options": values}],
+        custom={"lineWidth": 0, "fillOpacity": 90, "spanNulls": False},
+    )
+    # Les textes des plages courtes sont coupés sur mobile. Garder la légende
+    # des trois états sous le graphe et les détails dans l’infobulle.
+    panel["options"].update(mergeValues=True, showValue="never", rowHeight=0.82,
+                            tooltip={"mode": "single"})
+    return panel
+
+
+def incident_history():
+    # Écarter une valeur trop ancienne, même si Prometheus la retient encore après un arrêt.
+    def fresh(metric, seconds=90):
+        return f"({metric} and (timestamp({metric}) > time() - {seconds}))"
+
+    # L'inventaire de la plage sélectionnée maintient la ligne d'une cible disparue.
+    # Le gris (-1) est distinct d'une sonde en échec ou d'un pod non prêt (0).
+    nodes = '-group by (node) (present_over_time(up{job=~"kubelet|node-exporter"}[$__range] @ end()))'
+    probes = '-group by (instance, endpoint) (present_over_time(up{job="blackbox"}[$__range] @ end()))'
+    ready = fresh('kube_node_status_condition{condition="Ready",status="true"}')
+    https = fresh('probe_success{job="blackbox"}')
+    # Garder le domaine complet dans instance et raccourcir la légende sur mobile.
+    web = (f'label_replace(min by (instance, endpoint) ({https}) or {probes}, '
+           '"host", "$1", "instance", "([^.]+)[.].*")')
+
+    def pod_ready(namespace, pattern):
+        return fresh(f'kube_pod_status_ready{{namespace="{namespace}",pod=~"{pattern}",condition="true"}}')
+
+    # Trois instances CNPG et trois serveurs API attendus. Avec une observation
+    # incomplète, ne pas annoncer un primaire unique ou une API disponible partout.
+    roles = fresh('cnpg_pg_replication_in_recovery{job="cnpg",namespace="comweb-db"}')
+    unique = f"(sum({roles} == bool 0) == bool 1) and (count({roles}) == 3)"
+    db = pod_ready("comweb-db", "comweb-db-[0-9]+")
+    primary = f"max({db} and on (namespace, pod) ({roles} == 0)) and (({unique}) == 1)"
+    api = fresh('aggregator_unavailable_apiservice{job="apiserver",name="v1beta1.metrics.k8s.io"}', 150)
+    checks = [
+        (f'max({pod_ready("traefik", "traefik-.+")})', "Traefik"),
+        (f'max({pod_ready("kube-system", "coredns-.+")})', "CoreDNS"),
+        (f'max({pod_ready("authentik", "authentik-server-.+")})', "SSO"),
+        (unique, "PG · primaire unique"),
+        (primary, "PG · pod du primaire"),
+        (f'max({pod_ready("kube-system", "metrics-server-.+")})', "Metrics · pod"),
+        (f"(max({api}) == bool 0) and ((count({api}) == 3) or (max({api}) > 0))", "Metrics · API"),
+    ]
+
+    def pressure(resource, limit):
+        counter = f'node_pressure_{resource}_stalled_seconds_total{{job="node-exporter"}}'
+        return (f"min by (node) ((rate({counter}[3m]) <= bool {limit}) "
+                f"and (count_over_time({counter}[3m]) >= 3) and (timestamp({counter}) > time() - 90)) or {nodes}")
+
+    return [
+        row("Chronologie des incidents"),
+        timeline("Nœuds · condition Ready", [(f"min by (node) ({ready}) or {nodes}", "{{node}}")],
+                 ("Prêt", "Non prêt"), 5,
+                 "État Ready de chaque nœud selon Kubernetes. Une condition False ou Unknown retire le nœud des prêts."),
+        timeline("Blocages E/S et RAM · 3 min",
+                 [(pressure("io", 0.20), "{{node}} · E/S"), (pressure("memory", 0.05), "{{node}} · RAM")],
+                 ("Sous le seuil", "Blocage"), 7,
+                 "PSI mesure le temps pendant lequel toutes les tâches sont bloquées. "
+                 "Rouge au-delà de 20 % du temps pour les entrées-sorties ou 5 % pour la mémoire. "
+                 "Trois mesures sont nécessaires. Le franchissement précède la confirmation de l’alerte."),
+        timeline("État des services critiques",
+                 [(f"({query}) or vector(-1)", name) for query, name in checks],
+                 ("OK", "Échec"), 8,
+                 "Au moins un pod Ready par service. Comparer le rôle PostgreSQL au Ready du pod correspondant, "
+                 "et le pod Metrics Server à la disponibilité de son API vue par les trois contrôleurs. "
+                 "Ces contrôles sont indépendants de la santé affichée par Argo CD."),
+        timeline("HTTPS par domaine", [(web, "{{host}} · {{endpoint}}")],
+                 ("Conforme", "Échec"), 16,
+                 "Premier nom du domaine et contrôle web, API, émetteur OIDC ou accès anonyme. "
+                 "Un 401 attendu en recette ou sur l’API privée de Grafana est conforme. "
+                 "Une réponse 503 est un échec. Le gris indique une absence de résultat de la sonde."),
+    ]
+
+
 def alerts():
     return board("comweb-alerts", "Alertes et contrôles",
                  "Règles locales évaluées par Prometheus. Aucune notification n’est envoyée.", [
@@ -76,6 +161,7 @@ def alerts():
               columns={"alertname": "Règle", "severity": "Niveau", "alertstate": "État", "job": "Collecteur",
                        "instance": "Cible", "namespace": "Espace", "pod": "Pod", "node": "Nœud", "name": "Application",
                        "deployment": "Déploiement", "persistentvolumeclaim": "Volume"}),
+        *incident_history(),
         row("Évolution et diagnostic"),
         graph("Alertes déclenchées", 'sum by (alertname) (ALERTS{alertstate="firing"}) '
               'or (0 * min(up{job="prometheus"} == 1))', legend="{{alertname}}", minval=0),

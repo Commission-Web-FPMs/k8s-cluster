@@ -339,11 +339,11 @@ scrape_configs:
       - targets: ['https://carte-dev.fede.fpms.ac.be/']
         labels: {namespace: carte-fede-dev, endpoint: web, module: https_200}
       - targets: ['https://carte-dev.fede.fpms.ac.be/api/health']
-        labels: {namespace: carte-fede-dev, endpoint: api, module: https_200}
+        labels: {namespace: carte-fede-dev, endpoint: api, module: https_json_ok}
       - targets: ['https://carte.fede.fpms.ac.be/']
         labels: {namespace: carte-fede-main, endpoint: web, module: https_200}
       - targets: ['https://carte.fede.fpms.ac.be/api/health']
-        labels: {namespace: carte-fede-main, endpoint: api, module: https_200}
+        labels: {namespace: carte-fede-main, endpoint: api, module: https_json_ok}
       - targets: ['https://fede-develop.web.magellan.fpms.ac.be/']
         labels: {namespace: site-fede-develop, endpoint: web, module: https_200}
       - targets: ['https://fede-main.web.magellan.fpms.ac.be/']
@@ -351,7 +351,7 @@ scrape_configs:
       - targets: ['https://actif-dev.web.magellan.fpms.ac.be/']
         labels: {namespace: site-actif-dev, endpoint: web, module: https_200}
       - targets: ['https://actif-dev.web.magellan.fpms.ac.be/api/ready']
-        labels: {namespace: site-actif-dev, endpoint: api, module: https_200}
+        labels: {namespace: site-actif-dev, endpoint: api, module: https_actif_ready}
       - targets: ['https://actif-main.web.magellan.fpms.ac.be/']
         labels: {namespace: site-actif-main, endpoint: web, module: https_401}
       - targets: ['https://actif-main.web.magellan.fpms.ac.be/api/ready']
@@ -359,17 +359,21 @@ scrape_configs:
       - targets: ['https://cap-dev.web.magellan.fpms.ac.be/']
         labels: {namespace: site-cap-dev, endpoint: web, module: https_200}
       - targets: ['https://cap-dev.web.magellan.fpms.ac.be/api/ready']
-        labels: {namespace: site-cap-dev, endpoint: api, module: https_200}
+        labels: {namespace: site-cap-dev, endpoint: api, module: https_json_ok}
       - targets: ['https://cap-main.web.magellan.fpms.ac.be/']
         labels: {namespace: site-cap-main, endpoint: web, module: https_401}
       - targets: ['https://cap-main.web.magellan.fpms.ac.be/api/ready']
         labels: {namespace: site-cap-main, endpoint: api, module: https_401}
       - targets: ['https://auth.fede.fpms.ac.be/-/health/ready/']
         labels: {namespace: authentik, endpoint: web, module: https_200}
+      - targets: ['https://auth.fede.fpms.ac.be/application/o/grafana/.well-known/openid-configuration']
+        labels: {namespace: authentik, endpoint: oidc, module: https_grafana_oidc}
       - targets: ['https://argocd.web.magellan.fpms.ac.be/healthz']
         labels: {namespace: argocd, endpoint: web, module: https_200}
       - targets: ['https://grafana.web.magellan.fpms.ac.be/api/health']
-        labels: {namespace: monitoring, endpoint: web, module: https_200}
+        labels: {namespace: monitoring, endpoint: web, module: https_grafana_health}
+      - targets: ['https://grafana.web.magellan.fpms.ac.be/api/search?limit=1']
+        labels: {namespace: monitoring, endpoint: access, module: https_401}
     relabel_configs:
       - {source_labels: [module], target_label: __param_module}
       - {source_labels: [__address__], target_label: __param_target}

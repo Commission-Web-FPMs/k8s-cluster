@@ -1,10 +1,10 @@
-# Prometheus choisit le module selon le contrat de chaque URL. Une page de
-# connexion qui remplace une application, ou un MAIN ouvert, doit être en échec.
+# Le code attendu est strict et les redirections ne sont jamais suivies.
+# Les API JSON doivent aussi répondre avec le champ et le type attendus.
 modules:
   https_200:
     prober: http
     timeout: 8s
-    http:
+    http: &https
       method: GET
       valid_status_codes: [200]
       follow_redirects: false
@@ -18,12 +18,34 @@ modules:
     prober: http
     timeout: 8s
     http:
-      method: GET
+      <<: *https
       valid_status_codes: [401]
-      follow_redirects: false
-      fail_if_not_ssl: true
-      tls_config:
-        min_version: TLS12
-      preferred_ip_protocol: ip4
-      ip_protocol_fallback: false
       body_size_limit: 64KB
+  https_json_ok:
+    prober: http
+    timeout: 8s
+    http:
+      <<: *https
+      body_size_limit: 64KB
+      fail_if_body_json_not_matches_cel: 'body.ok == true'
+  https_actif_ready:
+    prober: http
+    timeout: 8s
+    http:
+      <<: *https
+      body_size_limit: 64KB
+      fail_if_body_json_not_matches_cel: 'body.status == "ok"'
+  https_grafana_health:
+    prober: http
+    timeout: 8s
+    http:
+      <<: *https
+      body_size_limit: 64KB
+      fail_if_body_json_not_matches_cel: 'body.database == "ok"'
+  https_grafana_oidc:
+    prober: http
+    timeout: 8s
+    http:
+      <<: *https
+      body_size_limit: 64KB
+      fail_if_body_json_not_matches_cel: 'body.issuer == "https://auth.fede.fpms.ac.be/application/o/grafana/"'

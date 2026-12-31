@@ -3,6 +3,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: prometheus
   annotations:
+    # WaitForFirstConsumer impose de créer le pod dans la même vague.
+    argocd.argoproj.io/sync-wave: "2"
     argocd.argoproj.io/sync-options: Prune=confirm,Delete=confirm
 spec:
   accessModes: [ReadWriteOnce]

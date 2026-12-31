@@ -10,7 +10,11 @@ groups:
         annotations:
           summary: "Collecte indisponible sur {{ $labels.job }} depuis cinq minutes."
       - alert: CollecteIncomplete
-        expr: count(count by (job) (up)) < 17 or count(up{job="blackbox"}) < 17 or absent(up{job="blackbox"})
+        # Si aucune série ne subsiste, count ne renvoie rien. Les deux
+        # branches restent sans label pour ne produire qu'une seule alerte.
+        expr: |
+          (count(count by (job) (up)) or vector(0)) < 17
+          or (count(up{job="blackbox"}) or vector(0)) < 19
         for: 5m
         labels: {severity: avertissement}
         annotations:
@@ -29,11 +33,16 @@ groups:
         annotations:
           summary: "La découverte de {{ $labels.job }} ne couvre plus toutes les cibles attendues."
       - alert: EchecHTTPS
-        expr: probe_success == 0
+        # Un exporteur joignable doit renvoyer le résultat de chaque sonde.
+        # En cas d'échec de collecte, CibleInjoignable prend le relais.
+        expr: |
+          probe_success{job="blackbox"} == 0
+          or ((up{job="blackbox"} == 1)
+              unless on(job, instance, endpoint) probe_success{job="blackbox"})
         for: 3m
         labels: {severity: critique}
         annotations:
-          summary: "Code inattendu ou panne HTTPS sur {{ $labels.instance }} ({{ $labels.endpoint }})."
+          summary: "Sonde HTTPS en échec ou sans résultat sur {{ $labels.instance }} ({{ $labels.endpoint }})."
       - alert: CertificatBientotExpire
         expr: min by (instance) (probe_ssl_earliest_cert_expiry) - time() < 14 * 86400
         for: 10m

@@ -4,6 +4,173 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
+  - name: Inventaire complet, perte de sonde ou de collecteur, échec HTTPS et panne de collecte
+    interval: 1m
+    input_series:
+      - {series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}', values: &ok '1x54'}
+      - {series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}', values: *ok}
+      - {series: 'kube_node_status_condition{condition="Ready",status="true",node="n3"}', values: *ok}
+      - {series: 'aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"}', values: '0x54'}
+      - {series: 'cnpg_pg_replication_in_recovery{pod="db1"}', values: '0x54'}
+      - {series: 'cnpg_pg_replication_streaming_replicas{pod="db1"}', values: '2x54'}
+      - {series: 'up{job="apiserver",node="n1"}', values: *ok}
+      - {series: 'up{job="apiserver",node="n2"}', values: *ok}
+      - {series: 'up{job="apiserver",node="n3"}', values: *ok}
+      - {series: 'up{job="kubelet",node="n1"}', values: *ok}
+      - {series: 'up{job="kubelet",node="n2"}', values: *ok}
+      - {series: 'up{job="kubelet",node="n3"}', values: *ok}
+      - {series: 'up{job="kubelet-resource",node="n1"}', values: *ok}
+      - {series: 'up{job="kubelet-resource",node="n2"}', values: *ok}
+      - {series: 'up{job="kubelet-resource",node="n3"}', values: *ok}
+      - {series: 'up{job="kubelet-probes",node="n1"}', values: *ok}
+      - {series: 'up{job="kubelet-probes",node="n2"}', values: *ok}
+      - {series: 'up{job="kubelet-probes",node="n3"}', values: *ok}
+      - {series: 'up{job="cadvisor",node="n1"}', values: *ok}
+      - {series: 'up{job="cadvisor",node="n2"}', values: *ok}
+      - {series: 'up{job="cadvisor",node="n3"}', values: *ok}
+      - {series: 'up{job="kube-state-metrics"}', values: *ok}
+      - {series: 'up{job="node-exporter",node="n1"}', values: *ok}
+      - {series: 'up{job="node-exporter",node="n2"}', values: *ok}
+      - {series: 'up{job="node-exporter",node="n3"}', values: *ok}
+      - {series: 'up{job="coredns"}', values: *ok}
+      - {series: 'up{job="traefik",node="n1"}', values: *ok}
+      - {series: 'up{job="traefik",node="n2"}', values: *ok}
+      - {series: 'up{job="traefik",node="n3"}', values: *ok}
+      - {series: 'up{job="argocd"}', values: *ok}
+      - {series: 'up{job="authentik"}', values: *ok}
+      - {series: 'up{job="cnpg",pod="db1"}', values: *ok}
+      - {series: 'up{job="cnpg",pod="db2"}', values: *ok}
+      - {series: 'up{job="cnpg",pod="db3"}', values: *ok}
+      - {series: 'up{job="cnpg-operator"}', values: *ok}
+      - {series: 'up{job="prometheus"}', values: *ok}
+      - {series: 'up{job="grafana"}', values: *ok}
+      # Le collecteur sealed-secrets disparaît à 15 min et revient à 21 min.
+      - {series: 'up{job="sealed-secrets"}', values: '1x14 stale _x5 1x33'}
+      # Les dix-sept sondes historiques restent présentes et réussissent.
+      - {series: 'up{job="blackbox",namespace="carte-fede-dev",endpoint="web",instance="carte-dev.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="carte-fede-dev",endpoint="web",instance="carte-dev.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="carte-fede-dev",endpoint="api",instance="carte-dev.fede.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="carte-fede-dev",endpoint="api",instance="carte-dev.fede.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="carte-fede-main",endpoint="web",instance="carte.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="carte-fede-main",endpoint="web",instance="carte.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="carte-fede-main",endpoint="api",instance="carte.fede.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="carte-fede-main",endpoint="api",instance="carte.fede.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-fede-develop",endpoint="web",instance="fede-develop.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-fede-develop",endpoint="web",instance="fede-develop.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-fede-main",endpoint="web",instance="fede-main.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-fede-main",endpoint="web",instance="fede-main.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-actif-dev",endpoint="web",instance="actif-dev.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-actif-dev",endpoint="web",instance="actif-dev.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-actif-dev",endpoint="api",instance="actif-dev.web.magellan.fpms.ac.be",module="https_actif_ready"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-actif-dev",endpoint="api",instance="actif-dev.web.magellan.fpms.ac.be",module="https_actif_ready"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-actif-main",endpoint="web",instance="actif-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-actif-main",endpoint="web",instance="actif-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-actif-main",endpoint="api",instance="actif-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-actif-main",endpoint="api",instance="actif-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-cap-dev",endpoint="web",instance="cap-dev.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-cap-dev",endpoint="web",instance="cap-dev.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-cap-dev",endpoint="api",instance="cap-dev.web.magellan.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-cap-dev",endpoint="api",instance="cap-dev.web.magellan.fpms.ac.be",module="https_json_ok"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-cap-main",endpoint="web",instance="cap-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-cap-main",endpoint="web",instance="cap-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="site-cap-main",endpoint="api",instance="cap-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="site-cap-main",endpoint="api",instance="cap-main.web.magellan.fpms.ac.be",module="https_401"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="authentik",endpoint="web",instance="auth.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="authentik",endpoint="web",instance="auth.fede.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="argocd",endpoint="web",instance="argocd.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="argocd",endpoint="web",instance="argocd.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="monitoring",endpoint="web",instance="grafana.web.magellan.fpms.ac.be",module="https_grafana_health"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="monitoring",endpoint="web",instance="grafana.web.magellan.fpms.ac.be",module="https_grafana_health"}', values: *ok}
+      # Grafana access disparaît de 7 à 12 min incluses. À 39 min, son API
+      # s’ouvre aux anonymes (200 au lieu de 401) avant rétablissement à 43 min.
+      - series: 'up{job="blackbox",namespace="monitoring",endpoint="access",instance="grafana.web.magellan.fpms.ac.be",module="https_401"}'
+        values: '1x6 stale _x5 1x41'
+      - series: 'probe_success{job="blackbox",namespace="monitoring",endpoint="access",instance="grafana.web.magellan.fpms.ac.be",module="https_401"}'
+        values: '1x6 stale _x5 1x25 0x3 1x11'
+      - series: 'probe_http_status_code{job="blackbox",namespace="monitoring",endpoint="access",instance="grafana.web.magellan.fpms.ac.be",module="https_401"}'
+        values: '401x6 stale _x5 401x25 200x3 401x11'
+      # De 23 à 27 min, l’émetteur OIDC est erroné malgré le HTTP 200.
+      # De 30 à 36 min, la collecte échoue et aucun résultat de sonde n’arrive.
+      # De 46 à 50 min, seul probe_success manque, la collecte répond encore.
+      - series: 'up{job="blackbox",namespace="authentik",endpoint="oidc",instance="auth.fede.fpms.ac.be",module="https_grafana_oidc"}'
+        values: '1x29 0x6 1x17'
+      - series: 'probe_success{job="blackbox",namespace="authentik",endpoint="oidc",instance="auth.fede.fpms.ac.be",module="https_grafana_oidc"}'
+        values: '1x22 0x4 1x1 stale _x6 1x8 stale _x4 1x3'
+      - series: 'probe_http_status_code{job="blackbox",namespace="authentik",endpoint="oidc",instance="auth.fede.fpms.ac.be",module="https_grafana_oidc"}'
+        values: '200x29 stale _x6 200x17'
+    promql_expr_test:
+      - expr: count(count by (job) (up))
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 17}]
+      - expr: count(up{job="blackbox"})
+        eval_time: 6m
+        exp_samples: [{labels: '{}', value: 19}]
+      - {expr: 'ALERTS{alertstate="firing"}', eval_time: 6m, exp_samples: []}
+      - {expr: 'probe_success{job="blackbox",endpoint="oidc"}', eval_time: 35m, exp_samples: []}
+      - {expr: 'ALERTS{alertstate="firing"}', eval_time: 45m, exp_samples: []}
+      - {expr: 'ALERTS{alertstate="firing"}', eval_time: 54m, exp_samples: []}
+    alert_rule_test:
+      - {alertname: CollecteIncomplete, eval_time: 6m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 11m, exp_alerts: []}
+      - alertname: CollecteIncomplete
+        eval_time: 12m
+        exp_alerts: &incomplete
+          - exp_labels: {severity: avertissement}
+            exp_annotations:
+              summary: "Vérifier la découverte des collecteurs et la liste des sondes."
+      - {alertname: CibleInjoignable, eval_time: 12m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 13m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 19m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 20m, exp_alerts: *incomplete}
+      - {alertname: CollecteIncomplete, eval_time: 21m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 25m, exp_alerts: []}
+      - alertname: EchecHTTPS
+        eval_time: 26m
+        exp_alerts: &oidc
+          - exp_labels: {job: blackbox, namespace: authentik, endpoint: oidc, instance: auth.fede.fpms.ac.be, module: https_grafana_oidc, severity: critique}
+            exp_annotations:
+              summary: "Sonde HTTPS en échec ou sans résultat sur auth.fede.fpms.ac.be (oidc)."
+      - {alertname: CibleInjoignable, eval_time: 26m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 26m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 28m, exp_alerts: []}
+      - {alertname: CibleInjoignable, eval_time: 34m, exp_alerts: []}
+      - alertname: CibleInjoignable
+        eval_time: 35m
+        exp_alerts:
+          - exp_labels: {job: blackbox, namespace: authentik, endpoint: oidc, instance: auth.fede.fpms.ac.be, module: https_grafana_oidc, severity: critique}
+            exp_annotations:
+              summary: "Collecte indisponible sur blackbox depuis cinq minutes."
+      - {alertname: EchecHTTPS, eval_time: 35m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 35m, exp_alerts: []}
+      - {alertname: CibleInjoignable, eval_time: 37m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 41m, exp_alerts: []}
+      - alertname: EchecHTTPS
+        eval_time: 42m
+        exp_alerts:
+          - exp_labels: {job: blackbox, namespace: monitoring, endpoint: access, instance: grafana.web.magellan.fpms.ac.be, module: https_401, severity: critique}
+            exp_annotations:
+              summary: "Sonde HTTPS en échec ou sans résultat sur grafana.web.magellan.fpms.ac.be (access)."
+      - {alertname: EchecHTTPS, eval_time: 43m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 48m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 49m, exp_alerts: *oidc}
+      - {alertname: CollecteIncomplete, eval_time: 49m, exp_alerts: []}
+      - {alertname: CibleInjoignable, eval_time: 49m, exp_alerts: []}
+      - {alertname: EchecHTTPS, eval_time: 51m, exp_alerts: []}
+
+  - name: Aucune cible visible puis retour du seul Prometheus sans double alerte de collecte
+    interval: 1m
+    input_series:
+      - {series: 'up{job="prometheus"}', values: '_x7 1x8'}
+    promql_expr_test:
+      - {expr: up, eval_time: 5m, exp_samples: []}
+    alert_rule_test:
+      - {alertname: CollecteIncomplete, eval_time: 4m, exp_alerts: []}
+      - {alertname: CollecteIncomplete, eval_time: 5m, exp_alerts: *incomplete}
+      - {alertname: CollecteIncomplete, eval_time: 7m, exp_alerts: *incomplete}
+      - {alertname: CollecteIncomplete, eval_time: 12m, exp_alerts: *incomplete}
+      - {alertname: EchecHTTPS, eval_time: 12m, exp_alerts: []}
+      - {alertname: CibleInjoignable, eval_time: 12m, exp_alerts: []}
+
   - name: Perte de cibles malgré le chevauchement de deux pods sur un même nœud
     interval: 1m
     input_series:

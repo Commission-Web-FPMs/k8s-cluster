@@ -18,6 +18,7 @@ from check import DASHBOARDS, Invalid, Prometheus, read_dashboards
 GRAFANA = "grafana.web.magellan.fpms.ac.be"
 AUTHENTIK = "auth.fede.fpms.ac.be"
 ISSUER = f"https://{AUTHENTIK}/application/o/grafana/"
+PROBES = 19
 
 
 def require(condition, reason):
@@ -87,12 +88,12 @@ def verify_collection(api):
     missing = Counter(t["scrapePool"] for t in targets if t["health"] != "up")
     print(f"{len(jobs)} collecteurs, {len(targets)} cibles, {sum(missing.values())} indisponibles")
     require(not missing, "Cibles indisponibles dans " + ", ".join(sorted(missing)))
-    require(len(jobs) == 17 and jobs["blackbox"] == 17, "Inventaire des collecteurs incomplet")
+    require(len(jobs) == 17 and jobs["blackbox"] == PROBES, "Inventaire des collecteurs incomplet")
     rules = [r for g in api.get("rules", {"type": "alert"})["groups"] for r in g["rules"]]
     require(len(rules) == 18 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
     count = len(read_dashboards(DASHBOARDS))
     for expr, expected in (
-        ("sum(probe_success)", 17),
+        ("sum(probe_success)", PROBES),
         ('sum(kube_node_status_condition{condition="Ready",status="true"})', 3),
         ('max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 0),
         ("prometheus_config_last_reload_successful", 1),
@@ -104,7 +105,7 @@ def verify_collection(api):
         series = api.get("query", {"query": expr})["result"]
         require(len(series) == 1 and float(series[0]["value"][1]) == expected,
                 f"Vérifier {expr} (valeur attendue {expected})")
-    print(f"17 sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
+    print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
 
 
 def main():

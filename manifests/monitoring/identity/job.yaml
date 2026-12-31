@@ -8,7 +8,8 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
     argocd.argoproj.io/sync-wave: "3"
 spec:
-  backoffLimit: 1
+  # Une seule tentative par opération. Les réessais espacés sont gérés par Argo CD.
+  backoffLimit: 0
   activeDeadlineSeconds: 240
   template:
     metadata:

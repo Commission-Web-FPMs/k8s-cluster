@@ -77,11 +77,21 @@ pour une session. [Renouveler les identifiants](../manifests/monitoring/credenti
 
 L’accueil donne accès aux 21 tableaux personnalisés. Les vues **Carte Fédé**,
 **Site Fédé**, **CAP** et **Actif** distinguent DEV et MAIN. **Domaines et
-certificats** vérifie le code attendu pour chaque point d’entrée. Un 401
-attendu vérifie la barrière de recette, sans lire les données derrière celle-ci.
+certificats** suit 19 points de contrôle sans envoyer d’identifiants. Les
+redirections sont refusées. Les contrôles des API publiques de santé, de
+la base interne de Grafana et de l’émetteur OIDC vérifient aussi le contenu
+JSON. Un 401 attendu vérifie la barrière de recette ou le refus d’accès à
+la recherche Grafana, sans lire les données derrière celle-ci.
 La vue **Explorer les métriques** permet d’inspecter chaque famille conservée
 par collecteur. Les vues des nœuds, pods, volumes, contrôleurs, API, DNS,
 passerelle, PostgreSQL, OIDC et GitOps servent au diagnostic détaillé.
+
+Dans **Alertes et contrôles**, les quatre chronologies mettent en regard la
+condition Ready, les blocages mémoire et disque, la disponibilité des services
+et les réponses HTTPS. Une période grise indique une absence de mesure.
+Le détail de chaque intervalle est disponible dans l’infobulle. Pour CAP et
+Actif, comparer les pods prêts, les déploiements complets et la sonde de
+l’API. Un conteneur peut encore signaler Ready sur un nœud coupé du cluster.
 
 Les [18 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
 signalent entre autres les sondes en échec, les certificats arrivant à échéance,
@@ -104,12 +114,26 @@ Kubernetes ou modifier des objets de portée cluster.
   Job et NetworkPolicy. Ce projet définit uniquement le
   [client Grafana](../manifests/monitoring/identity/).
   Le Job vérifie les permissions de six profils synthétiques dans la même
-  transaction. Un échec annule l’écriture dans la base.
+  transaction. Un échec annule l’écriture dans la base. Une seule tentative
+  par Job limite les démarrages à froid. Argo CD espace les réessais.
 - [monitoring](../manifests/monitoring/bootstrap/application.yaml)
   gère exclusivement le namespace `monitoring`. Modifier les tableaux ou la
   collecte ne relance pas le Job Authentik. Au démarrage, Grafana vérifie
   en HTTPS l’émetteur OIDC attendu avant d’ouvrir le service. Un arrêt
   ultérieur d’Authentik n’interrompt pas Grafana.
+
+Pour une première installation, vérifier le Job OIDC avant d’activer l’ensemble
+des charges. Les vagues de la racine ordonnent la création des Applications,
+sans garantir la fin du travail de chaque enfant. Les vagues internes de
+`monitoring` échelonnent ensuite les démarrages.
+
+| Vague | Ressources |
+| --- | --- |
+| 0 | Politiques, comptes, configuration, services et node-exporter |
+| 1 | kube-state-metrics et sondes HTTPS |
+| 2 | Prometheus et son PVC dans la même vague pour permettre le premier montage |
+| 3 | Grafana, après vérification de la découverte du client OIDC |
+| 4 | Route HTTPS de Grafana |
 
 Les droits de découverte sont définis séparément dans le socle. Le compte Prometheus peut découvrir
 les nœuds et les pods des seuls namespaces d’infrastructure listés. Il peut
@@ -170,7 +194,9 @@ au rendu de la révision active.
 
 L’intervalle habituel est de 60 secondes et celui des trois API de
 120 secondes. Les [filtres](../manifests/monitoring/prometheus/config/prometheus.yml)
-limitent les familles, les dimensions et la taille des collectes. Prometheus
+limitent les familles, les dimensions et la taille des collectes. Deux requêtes
+peuvent s’exécuter simultanément, avec une limite de 1,5 million d’échantillons
+par requête. Chaque graphique demande au plus 480 points par série. Prometheus
 compresse son journal et supprime les blocs complets les plus anciens au
 premier seuil atteint entre 15 jours et 4 Gio. Les blocs ouverts, le WAL et
 le compactage requièrent une marge supplémentaire. Surveiller la croissance

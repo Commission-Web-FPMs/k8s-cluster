@@ -322,3 +322,20 @@
   La perte simultanée des deux nœuds à 22 h 53 donne des 503 sur la vitrine
   et sur CAP DEV. Les trois sites historiques répondent 200 à 22 h 54.
   Aucun changement des DNS, des sources de données ou du proxy.
+
+## 2026-12-31 22:57 — Chronologies, sondes et démarrages échelonnés
+
+- 21 tableaux, 451 panneaux et sections, 433 expressions et 19 sélecteurs
+  vérifiés avec promtool. Chronologies natives testées dans Grafana avec
+  des périodes de succès, d’échec et d’absence de mesure. Vérification du
+  rendu sur mobile et bureau, puis retrait des textes tronqués dans les cases.
+- 19 sondes HTTPS, dont la découverte OIDC et le refus de la recherche
+  anonyme. Blackbox Exporter 0.30.0 a passé 391 contrôles locaux sur HTTPS
+  simulé, y compris les codes inattendus, redirections et JSON incorrects.
+  Les 18 règles passent sept scénarios et 62 assertions promtool.
+- Simulation de la configuration complète avec les 23 objets de collecte
+  et de consultation et les quatre objets de l’identité, acceptés en
+  admission stricte sans écriture sur le cluster. Le PVC et son premier
+  consommateur partagent la vague 2. Essai local du moteur Prometheus
+  3.17.0, plafonds de 15 jours et 4 Gio, relecture à chaud validée.
+  Le démarrage réel reste séparé de ces tests.

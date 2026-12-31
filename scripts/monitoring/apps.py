@@ -42,13 +42,14 @@ def _https():
             table("Code reçu et contrôle attendu",
                   f'max by (instance, endpoint, module) (probe_http_status_code{{{p}}})', w=14, h=12,
                   columns={"instance": "Domaine", "endpoint": "Sonde", "module": "Contrôle", "Value": "HTTP"},
-                  desc="Le suffixe du module indique le code attendu. Zéro indique une absence de réponse HTTP. "
+                  desc="Le module indique le code attendu et, pour les réponses JSON, le contrôle du contenu. "
+                       "Zéro indique une absence de réponse HTTP. "
                        "Une ligne absente peut signaler une perte de collecte."),
             table("Jours avant expiration", f'sort({expiry})', unit="d", w=10, h=12,
                   columns={"instance": "Domaine", "Value": "Reste"},
                   desc="Les connexions qui échouent avant TLS peuvent ne pas exposer d’échéance."),
             graph("Résultat de chaque contrôle", _probe_state(p), legend=DOMAIN, minval=0, maxval=1,
-                  desc="Un signifie que la sonde a vérifié la connexion HTTPS et le code attendu."),
+                  desc="Un indique que la connexion HTTPS, le code et les contrôles du contenu sont conformes."),
             graph("Réussite par domaine sur une heure",
                   f'sum by (instance) (sum_over_time(probe_success{{{p}}}[1h]) or '
                   f'(0 * count_over_time(up{{{p}}}[1h]))) / sum by (instance) (count_over_time(up{{{p}}}[1h]))',
@@ -81,6 +82,8 @@ def _traffic(route):
     requests = per_second("requests_total")
     duration = per_second("request_duration_seconds_sum")
     count = per_second("request_duration_seconds_count")
+    buckets = per_second("request_duration_seconds_bucket", "app_namespace, le")
+    errors = f'sum by (app_namespace) (rate(traefik_service_requests_total{{{route},code=~"5.."}}{RATE}))'
     sent = per_second("responses_bytes_total")
     return [
         row("Trafic transmis par Traefik"),
@@ -88,6 +91,11 @@ def _traffic(route):
               legend=ROUTE + " · {{code}}", minval=0, desc=routed),
         graph("Délai moyen côté service", f'{duration} / ({count} > 0)', "s",
               legend=ROUTE, minval=0, desc=routed),
+        graph("Part des erreurs HTTP 5xx", f'({errors} or (0 * {requests})) / ({requests} > 0)',
+              "percentunit", legend=ROUTE, minval=0, maxval=1, desc=routed),
+        graph("Délai côté service · 95ᵉ percentile",
+              f'histogram_quantile(0.95, {buckets}) and on(app_namespace) ({count} > 0)',
+              "s", legend=ROUTE, minval=0, desc=routed),
         graph("Débit HTTP", [(per_second("requests_bytes_total"), ROUTE + " · requêtes"),
                              (sent, ROUTE + " · réponses")], "Bps", minval=0, desc=routed),
         graph("Poids moyen par réponse", f'{sent} / ({requests} > 0)', "bytes",
@@ -98,6 +106,9 @@ def _traffic(route):
 def _workloads(ns, destination, components):
     c = f'{ns},container=~"{components}"'
     active = f'kube_pod_status_phase{{{ns},phase=~"Running|Pending"}} == 1'
+    # Sur un nœud injoignable un conteneur peut encore signaler Ready
+    # alors que son pod est déjà retiré du trafic par Kubernetes.
+    pod_ready = f'kube_pod_status_ready{{{ns},condition="true"}}'
     return [
         row("Disponibilité et consommation des composants"),
         table("État déclaré par Argo CD",
@@ -106,12 +117,13 @@ def _workloads(ns, destination, components):
               w=12, h=7, columns={"name": "Application", "sync_status": "Synchro",
                                   "health_status": "Santé", "autosync_enabled": "Auto."},
               desc="Comparer l’état de synchronisation GitOps aux sondes et aux réplicas observés."),
-        table("Conteneurs prêts par nœud",
+        table("Composants dans des pods prêts par nœud",
               f'sum by (namespace, container, node) ((kube_pod_container_status_ready{{{c}}} '
-              f'and on (namespace, pod) ({active})) * on (namespace, pod) group_left(node) kube_pod_info{{{ns}}})',
+              f'and on (namespace, pod) ({active})) * on(namespace, pod) group_left() {pod_ready} '
+              f'* on (namespace, pod) group_left(node) kube_pod_info{{{ns}}})',
               w=12, h=7, columns={"namespace": "Espace", "container": "Composant",
                                   "node": "Nœud", "Value": "Prêts"},
-              desc="Composants des pods actifs ou en attente. Un déploiement sans pod ne produit aucune ligne."),
+              desc="Le conteneur et le pod doivent être prêts. Un déploiement sans pod ne produit aucune ligne."),
         graph("Réplicas disponibles", f'kube_deployment_status_replicas_available{{{ns}}}',
               legend=NS + " · {{deployment}}", minval=0),
         graph("Redémarrages par composant sur une heure",
@@ -171,9 +183,11 @@ def _mysql(ns):
     return [
         row("MySQL · état du conteneur"),
         graph("Disponibilité de MySQL",
-              f'max by (namespace) (kube_pod_container_status_ready{{{mysql}}})',
+              f'max by (namespace) (kube_pod_container_status_ready{{{mysql}}} * on(namespace, pod) group_left() '
+              f'kube_pod_status_ready{{{ns},condition="true"}}) or '
+              f'(0 * max by (namespace) (kube_deployment_spec_replicas{{{ns},deployment="mysql"}}))',
               legend=NS, minval=0, maxval=1,
-              desc="Résultat de la sonde de disponibilité Kubernetes. L’actualité des postes ne se déduit pas de ce contrôle."),
+              desc="Disponibilité Kubernetes du pod MySQL. Zéro si le service est suspendu ou sans pod prêt."),
         graph("Part de la limite mémoire utilisée",
               f'max by (namespace, pod) (container_memory_working_set_bytes{{{mysql}}}) / '
               f'max by (namespace, pod) (kube_pod_container_resource_limits{{{mysql},resource="memory"}} > 0)',
@@ -204,10 +218,11 @@ def _app(uid, title, prefix, description):
         if uid != "fede" else
         stat("Poids de la page HTML", f'probe_http_uncompressed_body_length{{{web}}}', "bytes",
              legend=NS, color="blue", desc="Poids décompressé de l’accueil, hors médias et scripts liés."),
-        stat("Déploiements au complet",
-             f'avg by (namespace) (kube_deployment_status_replicas_available{{{ns}}} >= bool '
-             f'kube_deployment_spec_replicas{{{ns}}})', "percentunit", legend=NS, **OK,
-             desc="Proportion des déploiements ayant au moins le nombre de réplicas demandé."),
+        stat("Déploiements",
+             f'avg by (namespace) ((kube_deployment_status_replicas_available{{{ns}}} >= bool '
+             f'kube_deployment_spec_replicas{{{ns}}}) * (kube_deployment_spec_replicas{{{ns}}} > bool 0))',
+             "percentunit", legend=NS, **OK,
+             desc="Part des déploiements actifs avec tous les réplicas demandés. Un service arrêté vaut zéro."),
         stat("Validité TLS", f'(min by (namespace) (probe_ssl_earliest_cert_expiry{{{p}}}) - time()) / 86400',
              "d", legend=NS, **CERT),
         graph("Durée depuis le cluster", f'probe_duration_seconds{{{p}}}', "s", legend=DOMAIN, minval=0),

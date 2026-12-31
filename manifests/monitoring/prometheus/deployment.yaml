@@ -2,6 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: prometheus
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   replicas: 1
   revisionHistoryLimit: 2
@@ -49,7 +51,7 @@ spec:
             - --config.auto-reload-interval=30s
             - --storage.tsdb.path=/prometheus
             - --auto-gomemlimit.ratio=0.72
-            - --query.max-concurrency=4
+            - --query.max-concurrency=2
             - --query.max-samples=1500000
             - --query.timeout=20s
             - --web.max-connections=96
