@@ -7,6 +7,23 @@ resources:
   - blackbox-exporter.yaml
   - network.yaml
 
+# Conserver la vue Kubernetes et les sondes lors d'un redémarrage du SSO.
+# En cas de manque de capacité, les trois hôtes restent éligibles.
+patches:
+  - target: {group: apps, version: v1, kind: Deployment}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/affinity
+        value:
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  namespaces: [authentik]
+                  labelSelector:
+                    matchLabels: {app.kubernetes.io/name: authentik, app.kubernetes.io/component: worker}
+                  topologyKey: kubernetes.io/hostname
+
 configMapGenerator:
   - name: blackbox-exporter
     files:

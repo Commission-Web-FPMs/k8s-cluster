@@ -22,10 +22,11 @@ Il faut limiter la collecte et son historique, et surveiller le disque de
 l’hôte ainsi que le processus qui stocke les séries.
 
 Au premier placement du volume, le planificateur préfère un nœud différent
-du primaire PostgreSQL et, si possible, du serveur de dépôts Argo CD
+du primaire PostgreSQL, du worker Authentik et du serveur de dépôts Argo CD
 pour le journal de Prometheus. Grafana préfère un
-autre nœud que Prometheus et le worker Authentik. Le Job OIDC évite si
-possible les nœuds qui hébergent Authentik. Ces préférences ne déplacent
+autre nœud que Prometheus et le worker Authentik. Les sondes HTTPS et
+kube-state-metrics évitent le worker. Le Job OIDC évite si possible les
+nœuds qui hébergent Authentik. Ces préférences ne déplacent
 aucun volume existant et laissent le planificateur choisir un autre nœud
 éligible en cas de panne. Pour diagnostiquer un ralentissement, comparer
 les temps bloqués en E/S et en mémoire (PSI) avec les échanges de pages
@@ -181,8 +182,13 @@ Le [contrôle de disponibilité](../scripts/monitoring/verify.py) peut aussi
 s’exécuter sans `--port` pour tester seulement HTTPS, le refus des accès
 anonymes, le départ PKCE et la découverte du fournisseur. Il ne valide pas
 la connexion d’une personne. Avec le tunnel, attendre la première collecte
-de chaque cible et la mise à jour des compteurs Grafana. Le nombre total
-de tableaux inclut ceux éventuellement ajoutés dans l’interface.
+de chaque cible et la mise à jour des compteurs Grafana. Sur ce cluster,
+le script exige la couverture des trois nœuds, les six composants Argo CD,
+les deux composants Authentik et les 19 URL et modules attendus. Un total
+de tableaux supérieur à 21 est possible si des éditeurs en ajoutent. Les
+erreurs de compactage et d’écriture du WAL portent sur toute la durée de
+vie du processus Prometheus. En cas d’erreur, vérifier les compteurs sur
+la dernière heure dans la vue Supervision.
 
 Les résultats vides et non finis sont distingués des erreurs. Pour les
 compteurs, attendre au moins deux collectes, davantage pour les requêtes à

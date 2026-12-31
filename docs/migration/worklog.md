@@ -356,3 +356,25 @@
   Les événements d’import restent en mémoire avant formatage pour éviter
   l’affichage accidentel de la valeur d’une balise `!File`. Cinq échecs et
   une réussite simulés sans restitution de la valeur témoin.
+
+## 2026-12-31 23:23 — Client Grafana et premières mesures du cluster
+
+- Sur `b9767bb`, le Job OIDC a terminé à 23 h 14 min 22 s en 52 secondes.
+  Il a validé le profil de groupe, les droits de six utilisateurs en mémoire
+  et le client confidentiel dans Authentik. La découverte publique a renvoyé
+  le bon émetteur et la méthode S256. Un retard de cache sur l’ancienne
+  ConfigMap a entraîné un réessai. Application Synced, Healthy et opération
+  Succeeded sur `2705c80`. Aucune session humaine utilisée.
+- À 23 h 19, le primaire CNPG a changé au cours de l’incident. Le point
+  d’écriture répond sur le nouveau primaire. Le serveur Authentik est resté
+  indisponible après le retour des trois instances à 23 h 22. Le nœud de
+  l’ancien primaire a ensuite perdu son bail et CNPG a déclaré deux instances
+  prêtes. Aucun déplacement de données effectué par la supervision.
+- Les trois node-exporter répondent avec leurs huit collecteurs actifs.
+  Capacité mesurée de 103 441 707 008 octets par nœud, PSI et compteurs de
+  pagination présents. Metrics Server indique 3 à 4 Mio par pod. Les deux
+  autres collecteurs sont affectés au nœud en difficulté et restent Pending.
+  Préférer un autre hôte que le worker Authentik y compris après bascule.
+- Les 539 cas locaux d’inventaire et les 16 cas HTTPS simulés passent.
+  Contrôle dans le navigateur à 320 et 390 px avec données simulées, axes
+  de chronologie élargis et deux titres raccourcis après inspection.

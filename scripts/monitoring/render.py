@@ -73,7 +73,9 @@ def timeline(title, series, labels, height, desc):
     }
     panel["fieldConfig"]["defaults"].update(
         mappings=[{"type": "value", "options": values}],
-        custom={"lineWidth": 0, "fillOpacity": 90, "spanNulls": False},
+        # À 320 px la largeur automatique tronque les noms de nœuds avec
+        # leur ressource. Aligner les quatre axes conserve 124 px de texte.
+        custom={"lineWidth": 0, "fillOpacity": 90, "spanNulls": False, "axisWidth": 140},
     )
     # Les textes des plages courtes sont coupés sur mobile. Garder la légende
     # des trois états sous le graphe et les détails dans l’infobulle.
@@ -124,16 +126,16 @@ def incident_history():
 
     return [
         row("Chronologie des incidents"),
-        timeline("Nœuds · condition Ready", [(f"min by (node) ({ready}) or {nodes}", "{{node}}")],
+        timeline("Nœuds prêts", [(f"min by (node) ({ready}) or {nodes}", "{{node}}")],
                  ("Prêt", "Non prêt"), 5,
                  "État Ready de chaque nœud selon Kubernetes. Une condition False ou Unknown retire le nœud des prêts."),
-        timeline("Blocages E/S et RAM · 3 min",
+        timeline("Blocages E/S et RAM",
                  [(pressure("io", 0.20), "{{node}} · E/S"), (pressure("memory", 0.05), "{{node}} · RAM")],
                  ("Sous le seuil", "Blocage"), 7,
-                 "PSI mesure le temps pendant lequel toutes les tâches sont bloquées. "
+                 "PSI mesure sur trois minutes le temps pendant lequel toutes les tâches sont bloquées. "
                  "Rouge au-delà de 20 % du temps pour les entrées-sorties ou 5 % pour la mémoire. "
                  "Trois mesures sont nécessaires. Le franchissement précède la confirmation de l’alerte."),
-        timeline("État des services critiques",
+        timeline("Services critiques",
                  [(f"({query}) or vector(-1)", name) for query, name in checks],
                  ("OK", "Échec"), 8,
                  "Au moins un pod Ready par service. Comparer le rôle PostgreSQL au Ready du pod correspondant, "
