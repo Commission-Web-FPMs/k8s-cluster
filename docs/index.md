@@ -3,3 +3,5 @@
 - [Topologie](topologie.md), [réseau](reseau.md), [sécurité](securite.md), [secrets](secrets.md), [Authentik](authentik/README.md)
 - [Mandat](migration/goal.md), [avancement](migration/progress.md), [journal](migration/worklog.md)
 - [État vérifié](handover/current-state.md), [prochaines actions](handover/next-actions.md), [problèmes connus](handover/known-issues.md), [reprise](handover/resume-prompt.md)
+
+- [Dépôts et chaîne de livraison](repositories.md)

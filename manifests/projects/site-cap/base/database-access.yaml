@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-postgres
+spec:
+  podSelector:
+    matchLabels: {app: backend}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: comweb-db}
+          podSelector:
+            matchLabels: {cnpg.io/cluster: comweb-db}
+      ports:
+        - {port: 5432, protocol: TCP}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: comweb-validation-local
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}

@@ -1,0 +1,11 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: comweb-validation-local
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+provisioner: rancher.io/local-path
+parameters:
+  nodePath: /var/lib/local-path-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain

@@ -1,0 +1,40 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: site-cap-main
+  namespace: comweb-db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: '1'
+spec:
+  cluster:
+    name: comweb-db
+  name: site_cap_main
+  login: true
+  superuser: false
+  createdb: false
+  createrole: false
+  replication: false
+  bypassrls: false
+  databaseRoleReclaimPolicy: retain
+  passwordSecret:
+    name: site-cap-main-db-credentials
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: site-cap-main
+  namespace: comweb-db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false,SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: '2'
+spec:
+  cluster:
+    name: comweb-db
+  name: site_cap_main
+  owner: site_cap_main
+  template: template0
+  encoding: UTF8
+  localeProvider: icu
+  icuLocale: en-US
+  databaseReclaimPolicy: retain

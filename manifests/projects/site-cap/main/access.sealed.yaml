@@ -1,0 +1,15 @@
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: preview-access
+  namespace: site-cap-main
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  encryptedData:
+    users: AgDJhE3jTNPeQN8mrUl+ck7imMCY4bsVWDGkPbwk1pPpUzOFWt+o6bh9KEMtQ7Fx7Gw/cPxA1h6686BkLVfoLfhpZhMU5w5aiCqsFIpgUXM0/i1V0sl1fQWswsjxIEPxxBLcyBvQg2EJg2e878S0BE+aLArN6qncFLwpcYDYATrBUGv0pA95HDeL6/BrPXRrILvR4z+DrcjqqOi4O3WPQnhoBuNlynsHJudgS/EjhXJy83fgxmwSU+3zfG1cifQM0oEzpJgZ/ugsrsOREF5hbI4TIn1PWiZtRQzp+ry9/g1lMbp0S/sxt87LoWHzwV905Ntl9H/BHf7QZ24ZBZrmzlaIuxdeuZ4I0eIG6U78TA/MQDbDdFaq6lLIIRyOgES5vWIMxUa+UdrH4chtU01CjUBwMAVn140cPzjAVjNmKWyfeJQpX1mnEzrSzilvA5svYS0ezk7I8Xp4RgtTPzKlArAe/+I5BHtvoFE88bmL4dxVhf3XPLDGZdqk9OUMuekU/zFw7odbxKCT2cz3Lf86k11hD7rtGiPi4B6EnmP0npguDUi288AlObdca9TBU0Fgl3zOfdg+0r9HPwTjGe2294vndXep/qkPPP48dc2u2VcbsQSFCmODklYdMrHEulVC8IO/AL1UfeNnxjxiroDibnjW+Ump6ENY4h1pyAKk+Umb3TVJ0kQkzKM4J//V+QQnEdVJ/JFsDSRBqQ/M+XcBgGG6fJjfKQBmqn3oVDlt/VoQgyfuf0fnCaLNLeQOK0y4/nqd9ViEklkoLrnQ+xm9SesG1VFMgPU=
+  template:
+    metadata:
+      name: preview-access
+      namespace: site-cap-main
+    type: Opaque

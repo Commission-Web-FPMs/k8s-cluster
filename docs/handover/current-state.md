@@ -1,7 +1,7 @@
-# État vérifié le 31 décembre 2026 à 21 h 13 UTC
+# État vérifié le 31 décembre 2026 à 21 h 25 UTC
 
 Trois nœuds k0s v1.36.4+k0s prêts. Trois instances PostgreSQL CNPG prêtes.
-Argo CD 10.8.0, application root synchronisée sur 6ee602e avant ce lot.
+Argo CD 10.8.0, application root synchronisée sur c38748a.
 Authentik 2026.8.2 synchronisé. Les révisions ci-dessous sont celles observées
 pendant l'inventaire. Contrôler à nouveau avant toute intervention.
 
@@ -15,4 +15,9 @@ pendant l'inventaire. Contrôler à nouveau avant toute intervention.
 | Site Actif | 7d4888f + écarts locaux | MySQL 8 | Compose sur VM |
 
 Les identités de production restent en place. Aucun rapprochement appliqué.
-Archives CAP et Actif chiffrées hors Git, leur restauration reste à prouver.
+Les bases historiques des quatre services avec état (Carte Fédé, CAP,
+Actif et Authentik) ont été restaurées dans des laboratoires éphémères.
+Les contenus CAP et Actif ont aussi été comparés sur fichiers. Les données
+Actif évoluent sur la VM, prévoir une nouvelle capture pour la bascule.
+Les quatre builds des nouveaux sites sont réussis. [Versions et dépôts](../repositories.md).
+La présence d'une image ne démontre pas son déploiement.

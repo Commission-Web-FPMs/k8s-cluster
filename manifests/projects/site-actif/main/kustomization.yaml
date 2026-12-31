@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: site-actif-main
+resources:
+- ../../validation/base
+- ../base
+- backend.sealed.yaml
+- ../../validation/main
+- access.sealed.yaml
+- mysql.sealed.yaml

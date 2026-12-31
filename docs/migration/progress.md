@@ -10,4 +10,4 @@ versions est dans [l'état vérifié](../handover/current-state.md).
 | Site CAP | site-cap / site-cap-deployment | IN_PROGRESS | TODO | VM conservée | Intégration, restauration, tests de réservation |
 | Site Actif | site-actif / site-actif-deployment | IN_PROGRESS | TODO | VM conservée | Intégration, restauration, tests métier |
 
-Les quatre nouveaux dépôts sont privés. Leur création ne constitue pas un déploiement.
+[Sources assainies et images publiées](../repositories.md). Les VM historiques restent en service.

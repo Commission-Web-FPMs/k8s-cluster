@@ -4,3 +4,6 @@ kind: Kustomization
 resources:
   - site-fede/
   - carte-fede/
+  - validation/
+  - site-cap/
+  - site-actif/

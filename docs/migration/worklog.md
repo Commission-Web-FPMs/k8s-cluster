@@ -25,3 +25,28 @@
   sont synchronisées et saines. [Résultats et écarts de contenu](../applications/site-fede.md).
 - Les 47 URL contrôlées sur DEV répondent. La branche main et le domaine
   historique restent inchangés. Vérifier la réconciliation du filtre Argo CD.
+
+## 2026-12-31 21:23 — Versions publiques et préparation des namespaces
+
+- c38748a vérifié sur root et ses hooks, Synced, Healthy, Succeeded. Le
+  filtre Site Fédé conserve main et develop.
+- [Sources, droits et décision de livraison](../repositories.md). Échec
+  HTTP 422 de création de clé de déploiement. Aucun changement de la règle.
+  Les versions des images sont publiées sur des branches dédiées. Le premier
+  push n'a pas démarré les builds, déclenchés via workflow_dispatch.
+- CAP 5e46e22, chart f78f30f puis 385a281. Actif b057949, chart e486ce3
+  puis 3d5caa6. Quatre CI réussies (53040191697, 53040196893, 53040230072,
+  53040235021), huit empreintes GHCR vérifiées anonymement. Helm lint et
+  template puis validation client des deux environnements pour chaque chart.
+- Les quatre nouveaux domaines ont un certificat valide, réponse 404 avant
+  publication des routes. Ajout des namespaces, quotas, politiques réseau,
+  stockage Retain, rôles et bases dédiés. Contrôle du rendu Kustomize,
+  56 ajouts et aucun objet existant modifié. SealedSecrets vérifiés par
+  le contrôleur du cluster. Le nom de service initial était incorrect,
+  le contrôleur se trouve dans le namespace sealed-secrets.
+- Prochain contrôle sur le cluster avant activation OIDC et exposition des routes.
+- La publication des objets chiffrés a été suspendue pour confirmer le
+  périmètre de diffusion. Les douze alertes de l'analyse de secrets dans
+  les deux dossiers applicatifs correspondent aux champs encryptedData des
+  SealedSecrets, contrôlés par kubeseal. Pas d'alerte dans le code des apps.
+- Autorisation explicite reçue pour publier les SealedSecrets de recette CAP et Actif.

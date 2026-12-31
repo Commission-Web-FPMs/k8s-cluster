@@ -1,0 +1,120 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: comweb-validation-local
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-mysql
+spec:
+  podSelector:
+    matchLabels: {app: backend}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: mysql}
+      ports:
+        - {port: 3306, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mysql
+spec:
+  podSelector:
+    matchLabels: {app: mysql}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: backend}
+      ports:
+        - {port: 3306, protocol: TCP}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+spec:
+  selector: {app: mysql}
+  ports:
+    - {name: mysql, port: 3306}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: mysql}
+  template:
+    metadata:
+      labels: {app: mysql}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mysql
+          image: mysql:8.0.44
+          args:
+            - --performance-schema=OFF
+            - --innodb-buffer-pool-size=48M
+            - --max-connections=30
+            - --mysqlx=OFF
+            - --skip-log-bin
+          envFrom:
+            - secretRef: {name: mysql-credentials}
+          env:
+            - {name: MYSQL_DATABASE, value: membres}
+            - {name: MYSQL_USER, value: actif}
+            - {name: MYSQL_ROOT_HOST, value: localhost}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {cpu: 600m, memory: 448Mi}
+          ports:
+            - {name: mysql, containerPort: 3306}
+          startupProbe:
+            tcpSocket: {port: mysql}
+            periodSeconds: 4
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: {port: mysql}
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: {port: mysql}
+            periodSeconds: 20
+            failureThreshold: 5
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/mysql}
+            - {name: run, mountPath: /var/run/mysqld}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: mysql}
+        - name: run
+          emptyDir: {sizeLimit: 16Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
