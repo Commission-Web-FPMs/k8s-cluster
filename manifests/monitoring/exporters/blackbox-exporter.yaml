@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: blackbox-exporter}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: blackbox-exporter}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: blackbox-exporter
+          image: quay.io/prometheus/blackbox-exporter:v0.30.0@sha256:d3ba6493692667093eba46635d7ab4ea31bc462825572990faac0bb824bdbd95
+          args:
+            - --config.file=/etc/blackbox/blackbox.yml
+            - --log.prober=warn
+          env:
+            - {name: GOMEMLIMIT, value: 36MiB}
+          ports:
+            - {name: http, containerPort: 9115}
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 48Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 3
+          volumeMounts:
+            - {name: config, mountPath: /etc/blackbox, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: blackbox-exporter}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+spec:
+  selector: {app.kubernetes.io/name: blackbox-exporter}
+  ports:
+    - {name: http, port: 9115, targetPort: http}

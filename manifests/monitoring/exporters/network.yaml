@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-state-metrics
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: kube-state-metrics}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    # Service kubernetes et ses trois destinations après traduction réseau.
+    - to:
+        - ipBlock: {cidr: 10.96.0.1/32}
+      ports:
+        - {protocol: TCP, port: 443}
+    - to:
+        - ipBlock: {cidr: 172.17.0.100/32}
+        - ipBlock: {cidr: 172.17.0.101/32}
+        - ipBlock: {cidr: 172.17.0.102/32}
+      ports:
+        - {protocol: TCP, port: 6443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: blackbox-exporter
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: blackbox-exporter}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # /probe accepte une cible en paramètre. Restreindre son appelant et
+    # sa destination évite d'en faire un proxy vers les autres services.
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: prometheus}
+      ports:
+        - {protocol: TCP, port: 9115}
+  egress:
+    - to:
+        - ipBlock: {cidr: 193.190.211.21/32}
+      ports:
+        - {protocol: TCP, port: 443}

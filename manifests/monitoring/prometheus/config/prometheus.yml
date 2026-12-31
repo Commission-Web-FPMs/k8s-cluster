@@ -1,0 +1,378 @@
+# Le volume local héberge aussi le WAL et les compactages. La limite de
+# rétention des blocs reste volontairement inférieure à la taille du PVC.
+storage:
+  tsdb:
+    retention:
+      time: 15d
+      size: 4GB
+
+global:
+  scrape_interval: 60s
+  scrape_timeout: 10s
+  evaluation_interval: 60s
+  body_size_limit: 8MB
+  sample_limit: 2000
+  label_limit: 32
+  label_value_length_limit: 1024
+  target_limit: 24
+  keep_dropped_targets: 5
+
+rule_files:
+  - /etc/prometheus/config/alerts.yml
+
+scrape_configs:
+  # Chaque contrôleur k0s sert son propre compteur. Le service répartirait
+  # les requêtes entre plusieurs compteurs derrière une même série.
+  - job_name: apiserver
+    scheme: https
+    follow_redirects: false
+    authorization: &token
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config: &cluster
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      min_version: TLS12
+    kubernetes_sd_configs: &nodes
+      - role: node
+    scrape_interval: 2m
+    scrape_timeout: 20s
+    body_size_limit: 24MB
+    sample_limit: 5000
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_node_labelpresent_node_role_kubernetes_io_control_plane]
+        regex: 'true'
+        action: keep
+      - source_labels: [__address__]
+        regex: '(.+):[0-9]+'
+        replacement: '${1}:6443'
+        target_label: __address__
+      - &node {source_labels: [__meta_kubernetes_node_name], target_label: node}
+      - &instance {source_labels: [node], target_label: instance}
+    metric_relabel_configs:
+      # Les histogrammes de durée de l'API et de ses appels à etcd dépassent
+      # 27 000 séries par nœud. Garder les moyennes des objets usuels.
+      - source_labels: [__name__, resource]
+        regex: "(apiserver_(request_total|current_inflight_requests|current_inqueue_requests|resource_objects|storage_size_bytes)|\
+          aggregator_unavailable_apiservice(_total)?|etcd_request_errors_total);.*|\
+          (apiserver|etcd)_request_duration_seconds_(count|sum);(pods|nodes|deployments|services)"
+        action: keep
+      - source_labels: [__name__, verb]
+        regex: 'apiserver_request_duration_seconds_(count|sum);WATCH'
+        action: drop
+
+  # Accès direct aux kubelets avec le certificat de chaque nœud et le seul
+  # droit nodes/metrics. Aucun accès au proxy des nœuds ni aux conteneurs.
+  - job_name: kubelet
+    scheme: https
+    follow_redirects: false
+    authorization: *token
+    tls_config: *cluster
+    kubernetes_sd_configs: *nodes
+    relabel_configs: &node_labels
+      - *node
+      - *instance
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "kubelet_(running_pods|running_containers|volume_stats_(available_bytes|capacity_bytes|used_bytes|inodes|inodes_free)|\
+          runtime_operations_(errors_)?total|pod_start_sli_duration_seconds_bucket|pleg_last_seen_seconds|certificate_manager_(client|server)_ttl_seconds)"
+        action: keep
+
+  - job_name: kubelet-resource
+    scheme: https
+    follow_redirects: false
+    authorization: *token
+    tls_config: *cluster
+    kubernetes_sd_configs: *nodes
+    relabel_configs: *node_labels
+    metrics_path: /metrics/resource
+    honor_timestamps: false
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'node_(cpu_usage_seconds_total|memory_working_set_bytes)'
+        action: keep
+
+  - job_name: kubelet-probes
+    scheme: https
+    follow_redirects: false
+    authorization: *token
+    tls_config: *cluster
+    kubernetes_sd_configs: *nodes
+    relabel_configs: *node_labels
+    metrics_path: /metrics/probes
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: prober_probe_total
+        action: keep
+      - regex: pod_uid
+        action: labeldrop
+
+  - job_name: cadvisor
+    scheme: https
+    follow_redirects: false
+    authorization: *token
+    tls_config: *cluster
+    kubernetes_sd_configs: *nodes
+    relabel_configs: *node_labels
+    metrics_path: /metrics/cadvisor
+    honor_timestamps: false
+    metric_relabel_configs:
+      # Une série CPU/RAM par conteneur, réseau du pod sur eth*, réseau
+      # physique sur le cgroup racine. Ne pas recompter les pods hostNetwork.
+      - source_labels: [__name__, pod, container, interface, id]
+        regex: "container_(cpu_usage_seconds_total|cpu_cfs_(throttled_)?periods_total|memory_working_set_bytes|oom_events_total);[^;]+;[^;]+;;.+|\
+          container_network_(receive|transmit)_(bytes|errors|packets_dropped)_total;([^;]+;[^;]*;eth[0-9]+;.+|;;(en|eth)[^;]+;/)"
+        action: keep
+      - source_labels: [container]
+        regex: POD
+        action: drop
+      - regex: 'image|name'
+        action: labeldrop
+
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ['kube-state-metrics:8080']
+    sample_limit: 8000
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "kube_(node_(status_(condition|allocatable|capacity)|spec_unschedulable)|namespace_status_phase|service_(info|status_load_balancer_ingress)|\
+          pod_(info|status_phase|status_ready|start_time|container_status_(ready|restarts_total|waiting_reason)|container_resource_(requests|limits))|\
+          deployment_(spec_replicas|status_replicas_(available|updated))|statefulset_(replicas|status_replicas_ready)|\
+          daemonset_status_(desired_number_scheduled|number_ready)|job_status_(active|succeeded|failed)|resourcequota|\
+          persistentvolumeclaim_(info|resource_requests_storage_bytes|status_phase)|persistentvolume_(capacity_bytes|status_phase))"
+        action: keep
+      - regex: 'uid|host_ip|pod_ip|cluster_ip|external_name|internal_ip|system_uuid|provider_id'
+        action: labeldrop
+
+  # Découverte limitée aux namespaces d'infrastructure et aux ports déclarés.
+  # Aucune annotation d'un pod ne peut choisir l'adresse ou le chemin à lire.
+  - job_name: node-exporter
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [monitoring]}
+    relabel_configs:
+      - &running_metrics
+        source_labels: [__meta_kubernetes_pod_phase, __meta_kubernetes_pod_container_port_name]
+        regex: 'Running;metrics'
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'node-exporter;9100'
+        action: keep
+      - &pod_node {source_labels: [__meta_kubernetes_pod_node_name], target_label: node}
+      - *instance
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "node_(cpu_seconds_total|boot_time_seconds|load(1|5|15)|memory_(MemAvailable|MemTotal|SwapTotal|SwapFree|Cached|Buffers)_bytes|\
+          disk_(read_bytes|written_bytes|io_time_seconds|reads_completed|writes_completed|read_time_seconds|write_time_seconds)_total|\
+          filesystem_(size_bytes|avail_bytes|free_bytes|files|files_free|device_error)|pressure_(cpu|io|memory)_(waiting|stalled)_seconds_total|scrape_collector_success)"
+        action: keep
+
+  - job_name: coredns
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [kube-system]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_k8s_app, __meta_kubernetes_pod_container_port_number]
+        regex: 'kube-dns;9153'
+        action: keep
+      - *pod_node
+      - &namespace {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+      - &pod {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'coredns_(cache_(hits|requests)_total|dns_(requests|responses)_total|dns_request_duration_seconds_bucket|forward_healthcheck_broken_total|forward_max_concurrent_rejects_total|panics_total)'
+        action: keep
+
+  - job_name: traefik
+    # Les requêtes, codes et durées augmentent avec le nombre de routes.
+    sample_limit: 5000
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [traefik]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'traefik;9100'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'traefik_(open_connections|config_last_reload_success|config_reloads_total|entrypoint_requests_total|service_(requests_total|request_duration_seconds_(count|sum|bucket)|(requests|responses)_bytes_total))'
+        action: keep
+      - source_labels: [service]
+        regex: 'httproute-(carte-fede-(dev|main)|site-(actif|cap|fede)-(dev|develop|main)|authentik|argocd|monitoring)-.*'
+        target_label: app_namespace
+        replacement: '$1'
+
+  - job_name: argocd
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [argocd]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'argocd-(application-controller;8082|applicationset-controller;8080|server;8083|repo-server;8084|dex-server;5558|notifications-controller;9001)'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+      - &component {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "argocd_(app_(info|sync_total|reconcile_bucket|orphaned_resources_count)|appset_(info|owned_applications)|cluster_(connection_status|cache_age_seconds)|\
+          git_request_total|git_request_duration_seconds_bucket|repo_pending_request_total|redis_request_total|webhook_handlers_in_flight)|dex_build_info"
+        action: keep
+
+  - job_name: authentik
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [authentik]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'authentik;9300'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+      - *component
+    metric_relabel_configs:
+      # Trafic par code HTTP et travail des files uniquement, sans vue,
+      # politique individuelle, sujet de connexion ou détail de session.
+      - source_labels: [__name__]
+        regex: "django_http_(responses_total_by_status_total|requests_latency_including_middlewares_seconds_bucket)|\
+          django_db_(execute_total|query_duration_seconds_bucket)|authentik_tasks_(total|errors_total|in_progress|retries_total)"
+        action: keep
+
+  - job_name: cnpg
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [comweb-db]}
+    scrape_timeout: 30s
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster, __meta_kubernetes_pod_container_port_number]
+        regex: 'comweb-db;9187'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+    metric_relabel_configs:
+      # Aucune requête, aucun nom d'utilisateur ou de client PostgreSQL.
+      - source_labels: [__name__]
+        regex: "cnpg_(backends_waiting_total|collector_(up|last_available_backup_timestamp|last_failed_backup_timestamp|wal_bytes|pg_wal)|\
+          pg_(replication_(in_recovery|lag|streaming_replicas)|database_size_bytes|stat_database_(xact_commit|xact_rollback|deadlocks|blks_read|blks_hit|temp_bytes)))"
+        action: keep
+
+  - job_name: cnpg-operator
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [cnpg-system]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'cloudnative-pg;8080'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'controller_runtime_reconcile_(total|errors_total)'
+        action: keep
+
+  - job_name: sealed-secrets
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: {names: [sealed-secrets]}
+    relabel_configs:
+      - *running_metrics
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'sealed-secrets;8081'
+        action: keep
+      - *pod_node
+      - *namespace
+      - *pod
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'sealed_secrets_controller_(condition_info|unseal_requests_total|http_requests_total)'
+        action: keep
+      - regex: 'ss_.*'
+        action: labeldrop
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9090']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "prometheus_(tsdb_(head_series|head_chunks|storage_blocks_bytes|wal_storage_size_bytes|head_samples_appended_total|\
+          head_chunks_storage_size_bytes|compactions_failed_total|retention_limit_(bytes|seconds)|lowest_timestamp_seconds|\
+          wal_writes_failed_total|size_retentions_total|time_retentions_total)|config_last_reload_successful|engine_queries|\
+          target_scrapes_(exceeded_(sample|body_size)_limit_total|sample_duplicate_timestamp_total))|\
+          process_(resident_memory_bytes|cpu_seconds_total|start_time_seconds)|go_memstats_heap_alloc_bytes"
+        action: keep
+
+  - job_name: grafana
+    static_configs:
+      - targets: ['grafana:3000']
+    follow_redirects: false
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/auth/metrics-password
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'grafana_(build_info|stat_totals_dashboard|stat_active_users)|process_(resident_memory_bytes|cpu_seconds_total|start_time_seconds)|go_memstats_heap_alloc_bytes'
+        action: keep
+
+  # Seuls ces domaines publics sont sondés. Les MAIN protégés doivent
+  # refuser l'accès anonyme, y compris sur les API, sans suivre de redirection.
+  - job_name: blackbox
+    metrics_path: /probe
+    static_configs:
+      - targets: ['https://carte-dev.fede.fpms.ac.be/']
+        labels: {namespace: carte-fede-dev, endpoint: web, module: https_200}
+      - targets: ['https://carte-dev.fede.fpms.ac.be/api/health']
+        labels: {namespace: carte-fede-dev, endpoint: api, module: https_200}
+      - targets: ['https://carte.fede.fpms.ac.be/']
+        labels: {namespace: carte-fede-main, endpoint: web, module: https_200}
+      - targets: ['https://carte.fede.fpms.ac.be/api/health']
+        labels: {namespace: carte-fede-main, endpoint: api, module: https_200}
+      - targets: ['https://fede-develop.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-fede-develop, endpoint: web, module: https_200}
+      - targets: ['https://fede-main.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-fede-main, endpoint: web, module: https_200}
+      - targets: ['https://actif-dev.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-actif-dev, endpoint: web, module: https_200}
+      - targets: ['https://actif-dev.web.magellan.fpms.ac.be/api/ready']
+        labels: {namespace: site-actif-dev, endpoint: api, module: https_200}
+      - targets: ['https://actif-main.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-actif-main, endpoint: web, module: https_401}
+      - targets: ['https://actif-main.web.magellan.fpms.ac.be/api/ready']
+        labels: {namespace: site-actif-main, endpoint: api, module: https_401}
+      - targets: ['https://cap-dev.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-cap-dev, endpoint: web, module: https_200}
+      - targets: ['https://cap-dev.web.magellan.fpms.ac.be/api/ready']
+        labels: {namespace: site-cap-dev, endpoint: api, module: https_200}
+      - targets: ['https://cap-main.web.magellan.fpms.ac.be/']
+        labels: {namespace: site-cap-main, endpoint: web, module: https_401}
+      - targets: ['https://cap-main.web.magellan.fpms.ac.be/api/ready']
+        labels: {namespace: site-cap-main, endpoint: api, module: https_401}
+      - targets: ['https://auth.fede.fpms.ac.be/-/health/ready/']
+        labels: {namespace: authentik, endpoint: web, module: https_200}
+      - targets: ['https://argocd.web.magellan.fpms.ac.be/healthz']
+        labels: {namespace: argocd, endpoint: web, module: https_200}
+      - targets: ['https://grafana.web.magellan.fpms.ac.be/api/health']
+        labels: {namespace: monitoring, endpoint: web, module: https_200}
+    relabel_configs:
+      - {source_labels: [module], target_label: __param_module}
+      - {source_labels: [__address__], target_label: __param_target}
+      - source_labels: [__address__]
+        regex: 'https://([^/]+)/.*'
+        target_label: instance
+        replacement: '$1'
+      - {target_label: __address__, replacement: 'blackbox-exporter:9115'}
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'probe_(success|duration_seconds|ssl_earliest_cert_expiry|http_(status_code|duration_seconds|ssl|redirects|uncompressed_body_length|version))'
+        action: keep

@@ -1,0 +1,13 @@
+apiVersion: 1
+providers:
+  - name: comweb
+    folder: Commission Web
+    folderUid: comweb
+    type: file
+    allowUiUpdates: false
+    disableDeletion: false
+    # Un montage ConfigMap est actualisé par changement de lien symbolique.
+    # Au-dessus de 10 s Grafana relit les fichiers même sans événement inotify.
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

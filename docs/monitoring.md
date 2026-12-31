@@ -41,3 +41,115 @@ kubectl --context=comweb-k8s-dev top pods -n monitoring
 
 Attendre les trois nœuds Ready, l’API disponible et des mesures récentes.
 Ces mesures instantanées servent à Kubernetes. L’historique relève de Prometheus.
+
+## Accès et tableaux
+
+[Grafana de la Commission](https://grafana.web.magellan.fpms.ac.be/) est le
+seul service de supervision publié. La Gateway existante prend la route après
+la configuration du client confidentiel Authentik. Aucun changement de proxy
+ou de domaine historique. Les services de collecte sont internes.
+
+| Groupe Authentik | Accès |
+| --- | --- |
+| `grafana-viewers` | Viewer, consultation de l’ensemble des données supervisées |
+| `grafana-editors` | Editor, exploration et édition dans Grafana |
+| `authentik Admins` | Editor, sans rôle Admin Grafana |
+| Autres comptes, groupes métier et accès anonyme | Refus |
+
+Le groupe d’édition prime sur la lecture. Les deux groupes dédiés sont
+initialement vides. Aucun utilisateur n’est réaffecté. Les droits restent
+globaux à l’ensemble de la supervision. Un filtre de dashboard ne cloisonne
+pas les données d’un projet. Réserver ces groupes aux personnes habilitées
+à consulter tout le cluster. Pour retirer un accès, retirer les appartenances
+concernées et vérifier les sessions encore actives. Grafana resynchronise les
+rôles à la connexion, avec 15 minutes d’inactivité et 30 minutes maximum
+pour une session. [Renouveler les identifiants](../manifests/monitoring/credentials/README.md).
+
+L’accueil donne accès aux 21 tableaux personnalisés. Les vues **Carte Fédé**,
+**Site Fédé**, **CAP** et **Actif** distinguent DEV et MAIN. **Domaines et
+certificats** vérifie le code attendu pour chaque point d’entrée. Un 401
+attendu vérifie la barrière de recette, sans lire les données derrière celle-ci.
+La vue **Explorer les métriques** permet d’inspecter chaque famille conservée
+par collecteur. Les vues des nœuds, pods, volumes, contrôleurs, API, DNS,
+passerelle, PostgreSQL, OIDC et GitOps servent au diagnostic détaillé.
+
+Les [14 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
+signalent entre autres les sondes en échec, les certificats arrivant à échéance,
+les écarts de déploiement, la pression mémoire et les incidents de réplication.
+Elles ne déclenchent aucun envoi externe. Si Prometheus s’arrête, ses propres
+règles cessent aussi d’être évaluées.
+
+## Déploiement et exploitation
+
+Le [projet Argo CD dédié](../manifests/monitoring/bootstrap/application.yaml)
+lit [manifests/monitoring](../manifests/monitoring/kustomization.yaml) sur
+`main`. Il ne peut pas créer de rôle Kubernetes. Les droits de découverte
+sont définis séparément dans le socle. Le compte Prometheus peut découvrir
+les nœuds et les pods des seuls namespaces d’infrastructure listés. Il peut
+lire les métriques des nœuds et de l’API sans utiliser le proxy des nœuds.
+kube-state-metrics lit les objets d’état du cluster, sans accès aux Secrets,
+ConfigMaps ou journaux. Les autres pods de supervision n’ont pas de jeton API.
+
+Grafana charge les définitions de Git dans un volume projeté. Le stockage
+temporaire contient ses sessions et ses préférences locales. Ces dernières
+et les essais faits dans l’interface disparaissent avec le pod. Les dashboards
+provisionnés ne sont pas modifiables dans l’interface. Modifier les sources
+Python puis générer et publier le JSON dans le même commit. Le montage est
+relu toutes les 30 secondes après propagation de la ConfigMap. Son annotation
+ServerSideApply évite de dupliquer les définitions dans une annotation
+Kubernetes de plus de 256 Kio.
+
+```sh
+python3 -B scripts/monitoring/render.py
+python3 -B scripts/monitoring/render.py --check
+python3 -B scripts/monitoring/check.py
+promtool check config --syntax-only manifests/monitoring/prometheus/config/prometheus.yml
+promtool check rules manifests/monitoring/prometheus/config/alerts.yml
+kubectl --context=comweb-k8s-dev kustomize manifests
+kubectl --context=comweb-k8s-dev apply --dry-run=server -k manifests/monitoring/bootstrap
+kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifests/monitoring
+```
+
+Effectuer les contrôles de contexte ci-dessus dans chaque terminal. Après
+réconciliation, vérifier les deux applications, le hook dans l’historique
+de l’opération et les 17 collecteurs. N’ouvrir le tunnel que sur localhost.
+
+```sh
+kubectl --context=comweb-k8s-dev -n argocd get application root monitoring
+kubectl --context=comweb-k8s-dev -n monitoring get pods,pvc,httproutes
+kubectl --context=comweb-k8s-dev -n monitoring port-forward svc/prometheus 19090:9090
+# Dans un autre terminal
+python3 -B scripts/monitoring/check.py --prometheus http://127.0.0.1:19090
+```
+
+Les résultats vides et non finis sont distingués des erreurs. Pour les
+compteurs, attendre au moins deux collectes, davantage pour les requêtes à
+fenêtre longue. Contrôler les cibles dans `http://127.0.0.1:19090/targets`.
+Vérifier séparément `up` et `probe_success`. En cas de panne, confronter
+l’URL publique, la NetworkPolicy, les endpoints et les labels de découverte
+au rendu de la révision active.
+
+## Rétention et limites
+
+L’intervalle habituel est de 60 secondes et celui des trois API de
+120 secondes. Les [filtres](../manifests/monitoring/prometheus/config/prometheus.yml)
+limitent les familles, les dimensions et la taille des collectes. Prometheus
+compresse son journal et supprime les blocs complets les plus anciens au
+premier seuil atteint entre 15 jours et 4 Go. Les blocs ouverts, le WAL et
+le compactage requièrent une marge supplémentaire. Surveiller la croissance
+dans **Supervision** et l’espace physique dans **Volumes et disques**.
+Le volume local de 6 Gio n’est pas répliqué. La perte du nœud peut rendre
+l’historique indisponible. Le dépôt permet de recréer collecte et tableaux,
+sans restaurer les échantillons perdus.
+
+Les compteurs etcd proviennent de l’API et ne prouvent pas le quorum.
+MySQL est suivi par ses sondes et ressources Kubernetes, MetalLB par ses
+démons et les services annoncés. Les certificats éphémères de ses métriques
+ne fournissent pas de chaîne de confiance exploitable ici. Aucun contournement
+TLS, accès SQL ou enregistrement d’identité n’est nécessaire à la collecte.
+
+En cas de régression, revenir par commit aux versions cohérentes du code de
+génération, des JSON et des manifests, puis vérifier les deux applications.
+Si la route doit être suspendue, la retirer de Git en conservant la supervision
+interne. Ne pas supprimer le namespace, les volumes, les clés ou des comptes
+comme procédure de retour arrière.

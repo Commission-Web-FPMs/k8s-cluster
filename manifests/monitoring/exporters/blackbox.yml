@@ -1,0 +1,29 @@
+# Prometheus choisit le module selon le contrat de chaque URL. Une page de
+# connexion qui remplace une application, ou un MAIN ouvert, doit être en échec.
+modules:
+  https_200:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      tls_config:
+        min_version: TLS12
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      body_size_limit: 1MB
+  https_401:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [401]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      tls_config:
+        min_version: TLS12
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      body_size_limit: 64KB

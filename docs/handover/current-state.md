@@ -36,3 +36,10 @@ de l'ApplicationSet commission-validation.
 Metrics Server est opérationnel sur les trois nœuds. Déploiement du
 [socle de supervision](../monitoring.md) en cours. Les contrôles applicatifs
 et les migrations sur le même dépôt continuent indépendamment.
+
+## Supervision à 21 h 56 UTC
+
+Socle 4a5a8a3 appliqué. Namespace actif, quota, deux politiques réseau et
+classe de stockage présents. L’application dédiée et ses 21 tableaux ont
+passé la validation locale et l’admission serveur simulée. Contrôler leur
+[réconciliation et les sondes](../monitoring.md) après publication.

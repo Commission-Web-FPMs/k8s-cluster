@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/k8s-cluster.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+    # Le Job de provisionnement OIDC s'exécute auprès du fournisseur.
+    - server: https://kubernetes.default.svc
+      namespace: authentik
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: ConfigMap}
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "", kind: PersistentVolumeClaim}
+    - {group: apps, kind: Deployment}
+    - {group: apps, kind: DaemonSet}
+    - {group: batch, kind: Job}
+    - {group: bitnami.com, kind: SealedSecret}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+    - {group: networking.k8s.io, kind: NetworkPolicy}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: monitoring
+  source:
+    repoURL: https://github.com/Commission-Web-FPMs/k8s-cluster.git
+    targetRevision: main
+    path: manifests/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff: {duration: 15s, factor: 2, maxDuration: 2m}
+    syncOptions:
+      - PruneLast=true
+      - FailOnSharedResource=true

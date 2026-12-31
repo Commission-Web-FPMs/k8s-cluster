@@ -171,3 +171,22 @@
   d'activer la marque. Conserver les flux et les méthodes de connexion.
 - Les interventions de supervision effectuées en parallèle ne font pas
   partie de cette livraison. Les modifications restent séparées.
+
+## 2026-12-31 21:56 — Collecte, tableaux et accès Grafana
+
+- Socle 4a5a8a3 observé sur le cluster après demande de rafraîchissement
+  Argo CD. Les cinq ressources sont présentes. Une expiration TLS vers
+  l’API interne a déclenché une reprise automatique des hooks de root.
+  Les trois nœuds restaient Ready et l’API externe répondait à readyz.
+- [Supervision](../monitoring.md) séparée de root, 17 collecteurs, 17 sondes
+  HTTPS, 14 règles, 21 dashboards. Simulation serveur stricte et promtool
+  3.17.0. Une collecte API mesurée passe de 73 961 à 1 923 échantillons.
+  Les 16 URL préexistantes répondent comme prévu, Grafana répond 404 avant
+  publication. Les deux enveloppes strictes sont validées par kubeseal.
+  Les cinq alertes Gitleaks concernent uniquement des champs chiffrés.
+- Grafana 13.4.1 local, relecture des 21 tableaux et 11 parcours OIDC
+  synthétiques. Le premier essai sans administrateur interne bloquait le
+  changement de rôle Editor vers Viewer. Une identité interne sans login
+  local, avec mot de passe scellé, permet la rétrogradation. Tous les accès
+  humains passent par les groupes Authentik. Vérifier la réconciliation,
+  les collectes, les mesures et la route en ligne avant conclusion.

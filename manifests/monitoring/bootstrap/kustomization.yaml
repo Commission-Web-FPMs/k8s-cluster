@@ -5,3 +5,6 @@ resources:
   - namespace.yaml
   - isolation.yaml
   - storage-class.yaml
+  - prometheus-rbac.yaml
+  - kube-state-metrics-rbac.yaml
+  - application.yaml

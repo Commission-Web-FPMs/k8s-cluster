@@ -1,0 +1,32 @@
+# Généré par scripts/monitoring/render.py
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+configMapGenerator:
+  - name: monitoring-dashboards
+    options:
+      disableNameSuffixHash: true
+      annotations:
+        argocd.argoproj.io/sync-options: ServerSideApply=true
+    files:
+      - actif.json
+      - alerts.json
+      - api.json
+      - argo.json
+      - auth.json
+      - cap.json
+      - carte.json
+      - cluster.json
+      - db.json
+      - edge.json
+      - explore.json
+      - fede.json
+      - home.json
+      - https.json
+      - monitoring.json
+      - network.json
+      - nodes.json
+      - ops.json
+      - pods.json
+      - storage.json
+      - workloads.json

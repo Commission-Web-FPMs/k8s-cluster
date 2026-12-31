@@ -1,0 +1,91 @@
+# Les alertes restent locales. Les visualiser dans le tableau comweb-alerts.
+groups:
+  - name: disponibilite
+    interval: 1m
+    rules:
+      - alert: CibleInjoignable
+        expr: up == 0
+        for: 5m
+        labels: {severity: critique}
+        annotations:
+          summary: "Collecte indisponible sur {{ $labels.job }} depuis cinq minutes."
+      - alert: CollecteIncomplete
+        expr: count(count by (job) (up)) < 17 or count(up{job="blackbox"}) < 17 or absent(up{job="blackbox"})
+        for: 5m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Vérifier la découverte des collecteurs et la liste des sondes."
+      - alert: EchecHTTPS
+        expr: probe_success == 0
+        for: 3m
+        labels: {severity: critique}
+        annotations:
+          summary: "Code inattendu ou panne HTTPS sur {{ $labels.instance }} ({{ $labels.endpoint }})."
+      - alert: CertificatBientotExpire
+        expr: min by (instance) (probe_ssl_earliest_cert_expiry) - time() < 14 * 86400
+        for: 10m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Moins de 14 jours de validité sur {{ $labels.instance }}."
+      - alert: ApplicationArgoEnEcart
+        expr: argocd_app_info{health_status!="Healthy"} == 1 or argocd_app_info{sync_status!="Synced"} == 1
+        for: 15m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Vérifier la synchronisation et la santé de {{ $labels.name }}."
+      - alert: APIIndisponible
+        expr: max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"}) > 0
+        for: 5m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "L’API de Metrics Server est indisponible."
+      - alert: PostgreSQLDegrade
+        expr: sum(cnpg_pg_replication_in_recovery == bool 0) != 1 or max(cnpg_pg_replication_streaming_replicas) < 2 or absent(cnpg_pg_replication_in_recovery)
+        for: 10m
+        labels: {severity: critique}
+        annotations:
+          summary: "Vérifier le primaire CNPG et ses deux réplicas."
+  - name: ressources
+    interval: 1m
+    rules:
+      - alert: NoeudIndisponible
+        expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+        for: 3m
+        labels: {severity: critique}
+        annotations:
+          summary: "Le nœud {{ $labels.node }} ne signale plus Ready."
+      - alert: DisquePresquePlein
+        expr: node_filesystem_avail_bytes{mountpoint="/nodefs"} / node_filesystem_size_bytes{mountpoint="/nodefs"} < 0.15
+        for: 10m
+        labels: {severity: critique}
+        annotations:
+          summary: "Moins de 15 % d’espace disponible sur {{ $labels.node }}."
+      - alert: MemoireSousPression
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Moins de 10 % de mémoire disponible sur {{ $labels.node }}."
+      - alert: DeploiementIncomplet
+        expr: kube_deployment_status_replicas_available < kube_deployment_spec_replicas
+        for: 10m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Réplicas manquants pour {{ $labels.namespace }}/{{ $labels.deployment }}."
+      - alert: RedemarragesRepetes
+        expr: increase(kube_pod_container_status_restarts_total[15m]) > 3
+        for: 3m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Redémarrages répétés dans {{ $labels.namespace }}/{{ $labels.pod }}."
+      - alert: DefautStockagePrometheus
+        expr: increase(prometheus_tsdb_wal_writes_failed_total[10m]) > 0 or increase(prometheus_tsdb_compactions_failed_total[10m]) > 0
+        labels: {severity: critique}
+        annotations:
+          summary: "Erreur d’écriture du WAL ou de compactage. Vérifier le disque."
+      - alert: RechargementPrometheusEnEchec
+        expr: prometheus_config_last_reload_successful == 0
+        for: 2m
+        labels: {severity: critique}
+        annotations:
+          summary: "La dernière configuration de collecte a été refusée."

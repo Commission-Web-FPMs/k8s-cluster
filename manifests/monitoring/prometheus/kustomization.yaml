@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - deployment.yaml
+  - service.yaml
+  - storage.yaml
+  - network-policy.yaml
+
+# Relecture native de la configuration, sans conteneur auxiliaire ni
+# API HTTP de rechargement. Le montage doit rester un répertoire entier.
+configMapGenerator:
+  - name: prometheus-config
+    options:
+      disableNameSuffixHash: true
+    files:
+      - config/prometheus.yml
+      - config/alerts.yml
