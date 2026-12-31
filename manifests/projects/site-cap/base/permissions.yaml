@@ -1,0 +1,86 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: limit-cap-access
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels: {app: cap-init}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: permissions
+          image: ghcr.io/cloudnative-pg/postgresql@sha256:5c389b0268d9e637ca55efa41a7fafa3996332b5ea3c6099d0861c5f31acb00e
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: backend-credentials, key: DATABASE_URL}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              db=$(echo "$POD_NAMESPACE" | tr '-' '_')
+              case "$db" in site_cap_dev|site_cap_main) ;; *) exit 2 ;; esac
+              userinfo=${DATABASE_URL#postgresql://}
+              export PGPASSWORD=${userinfo%%@*}
+              export PGPASSWORD=${PGPASSWORD#*:}
+              unset DATABASE_URL userinfo
+              export PGSSLMODE=require PGCONNECT_TIMEOUT=8
+              psql -X -w -v ON_ERROR_STOP=1 -h comweb-db-rw.comweb-db.svc.cluster.local -U "$db" -d "$db" <<'SQL'
+              BEGIN;
+              SET LOCAL lock_timeout = '3s';
+              DO $guard$
+              BEGIN
+                IF current_database() <> current_user OR current_database() NOT IN ('site_cap_dev', 'site_cap_main') THEN
+                  RAISE EXCEPTION 'Unexpected database or role';
+                END IF;
+              END $guard$;
+              REVOKE ALL ON DATABASE :"DBNAME" FROM PUBLIC;
+              REVOKE ALL ON SCHEMA public FROM PUBLIC;
+              GRANT USAGE, CREATE ON SCHEMA public TO :"USER";
+              COMMIT;
+              SQL
+          resources:
+            requests: {memory: 16Mi, cpu: 5m}
+            limits: {memory: 64Mi, cpu: 100m}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cap-init
+spec:
+  podSelector:
+    matchLabels: {app: cap-init}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: comweb-db}
+          podSelector:
+            matchLabels: {cnpg.io/cluster: comweb-db}
+      ports:
+        - {port: 5432, protocol: TCP}

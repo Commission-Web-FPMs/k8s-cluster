@@ -1,0 +1,69 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: commission-preview-oidc
+  namespace: authentik
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: '4'
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 240
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+      - name: provision
+        image: ghcr.io/goauthentik/server:2026.8.2@sha256:ff8489a5af4f4fe415ffd180a8e3c10b120bc2592d13d79dac050d977f7b9ecd
+        command:
+        - ak
+        - shell
+        - -c
+        args:
+        - exec(open("/preview/provision.py").read())
+        envFrom:
+        - secretRef:
+            name: authentik-secret
+        env:
+        - name: AUTHENTIK_POSTGRESQL__HOST
+          value: comweb-db-rw.comweb-db.svc.cluster.local
+        - name: AUTHENTIK_POSTGRESQL__PORT
+          value: '5432'
+        - name: AUTHENTIK_POSTGRESQL__NAME
+          value: authentik
+        - name: AUTHENTIK_POSTGRESQL__USER
+          value: authentik
+        - name: AUTHENTIK_POSTGRESQL__SSLMODE
+          value: require
+        - name: AUTHENTIK_LOG_LEVEL
+          value: warning
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 384Mi
+        volumeMounts:
+        - name: preview
+          mountPath: /preview
+          readOnly: true
+        - name: clients
+          mountPath: /clients
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          seccompProfile:
+            type: RuntimeDefault
+      volumes:
+      - name: preview
+        configMap:
+          name: commission-preview-oidc
+      - name: clients
+        secret:
+          secretName: commission-preview-oidc

@@ -67,3 +67,17 @@
   CNPG de lire son Secret. La règle est apparue automatiquement. Vérifier
   l'application du rôle et de la base avant toute connexion applicative.
 - À 21 h 27, les deux bases CAP et leurs rôles sont Applied=true, sans modification de privilège manuelle.
+
+## 2026-12-31 21:29 — Identité et accès aux bases de validation
+
+- 5367ce1, quatre volumes liés. Les deux serveurs MySQL sont prêts, les
+  deux bases CNPG ont le bon propriétaire. Le réglage de connexion PGDATABASE
+  ne traite pas une URI complète, test local au conteneur en lecture seule.
+  Le Job dédié sélectionne désormais le rôle et la base par namespace et
+  retire les droits PUBLIC uniquement aux deux nouvelles bases de validation.
+- Provisionnement transactionnel de quatre clients indépendants, callbacks
+  HTTPS stricts, accès réservé aux comptes de test et groupes de recette.
+  Aucune identité humaine importée ou modifiée, aucun jeton d’administration
+  transmis aux applications. Validation du rendu des quatre clients et
+  admission des Jobs par le serveur en simulation. Vérifier la réconciliation
+  et la découverte OIDC avant les essais de connexion.
