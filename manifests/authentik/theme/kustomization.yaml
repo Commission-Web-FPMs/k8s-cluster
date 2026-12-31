@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: authentik
+generatorOptions:
+  disableNameSuffixHash: true
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    comweb.fpms.ac.be/theme-source: "1feb7cf4bd92ce4cbbbaf07356630b24c7d5513c"
+configMapGenerator:
+  - name: authentik-fpms-brand
+    files:
+      - files/theme.css
+      - files/logo-light.svg
+      - files/logo-dark.svg
+      - files/favicon.svg
+      - files/OFL.txt
+  - name: authentik-fpms-emails
+    files:
+      - files/email/fpms_account_confirmation.html
+      - files/email/fpms_password_reset.html

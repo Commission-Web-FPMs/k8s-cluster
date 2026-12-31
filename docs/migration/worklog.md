@@ -150,3 +150,24 @@
   La simulation de création du namespace ne le matérialise pas pour le
   quota. Les trois objets locaux ont passé l’admission serveur dans un
   namespace de substitution en simulation, à revérifier dans monitoring.
+
+## 2026-12-31 21:52 — Vitrine et première étape du thème
+
+- [Site Fédé](../applications/site-fede.md) réconcilié. DEV 5302444/b356853
+  et MAIN 93d267d/d68e365, workflows 53042448431 et 53042870598. Les
+  53 contrôles HTTPS sur chaque hôte et les tests Chrome sont réussis.
+  Des 502 ont accompagné le changement de port du serveur MAIN temporaire.
+  Deux passages complets ont réussi après stabilisation. La Commission
+  a décidé de garder le PV supplémentaire, neuf médias et la liste du
+  comité hors de GitHub. Le domaine Vercel est inchangé.
+- Demande complémentaire de déployer le thème FPMs existant. Une seule
+  marque Authentik, paramètres graphiques d'origine. Le thème 0.2.0 de
+  Commission-Web-FPMs/authentik-theme, révision 1feb7cf, passe les tests
+  de construction et contraste. Contrôle SHA-256 de l'archive, sept
+  ressources répertoriées et Gitleaks vierge. Le script de vérification
+  est dans scripts/authentik-theme. Simulation serveur des ConfigMaps et
+  de l'Application réussie. Première étape limitée au montage en lecture
+  seule côté serveur et worker. Tester la livraison des fichiers avant
+  d'activer la marque. Conserver les flux et les méthodes de connexion.
+- Les interventions de supervision effectuées en parallèle ne font pas
+  partie de cette livraison. Les modifications restent séparées.

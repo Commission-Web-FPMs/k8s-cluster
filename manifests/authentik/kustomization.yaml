@@ -8,6 +8,7 @@ resources:
   - authentik-bootstrap.sealed.yaml
   - authentik-db-credentials.sealed.yaml
   - database.yaml
+  - theme/
   - application.yaml
   - http-route.yaml
   - carte-fede-credentials.sealed.yaml

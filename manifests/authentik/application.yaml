@@ -27,6 +27,7 @@ spec:
 
         server:
           podAnnotations:
+            comweb.fpms.ac.be/theme-source: "1feb7cf4bd92ce4cbbbaf07356630b24c7d5513c"
             carte-fede.fpms.ac.be/scrypt-settings-sha256: "660e1d023fee18b1b3d2964e5c0e7cacce1e5102d606d6c362b7f7936279dcc6"
           deploymentStrategy:
             type: RollingUpdate
@@ -41,10 +42,27 @@ spec:
               cpu: "1"
               memory: 1Gi
           volumes:
+            - name: fpms-brand
+              configMap:
+                name: authentik-fpms-brand
+                items:
+                  - {key: logo-light.svg, path: logo-light.svg}
+                  - {key: logo-dark.svg, path: logo-dark.svg}
+                  - {key: favicon.svg, path: favicon.svg}
+                  - {key: OFL.txt, path: OFL.txt}
+            - name: fpms-emails
+              configMap:
+                name: authentik-fpms-emails
             - name: scrypt-settings
               configMap:
                 name: authentik-scrypt-settings
           volumeMounts:
+            - name: fpms-brand
+              mountPath: /data/media/public/fpms
+              readOnly: true
+            - name: fpms-emails
+              mountPath: /templates/email/fpms
+              readOnly: true
             - name: scrypt-settings
               mountPath: /data/hashers.py
               subPath: hashers.py
@@ -65,6 +83,7 @@ spec:
           startupProbe:
             timeoutSeconds: 10
           podAnnotations:
+            comweb.fpms.ac.be/theme-source: "1feb7cf4bd92ce4cbbbaf07356630b24c7d5513c"
             carte-fede.fpms.ac.be/scrypt-settings-sha256: "660e1d023fee18b1b3d2964e5c0e7cacce1e5102d606d6c362b7f7936279dcc6"
           deploymentStrategy:
             type: RollingUpdate
@@ -82,6 +101,17 @@ spec:
             - secretRef:
                 name: authentik-bootstrap
           volumes:
+            - name: fpms-brand
+              configMap:
+                name: authentik-fpms-brand
+                items:
+                  - {key: logo-light.svg, path: logo-light.svg}
+                  - {key: logo-dark.svg, path: logo-dark.svg}
+                  - {key: favicon.svg, path: favicon.svg}
+                  - {key: OFL.txt, path: OFL.txt}
+            - name: fpms-emails
+              configMap:
+                name: authentik-fpms-emails
             - name: carte-fede-migration-api
               secret:
                 secretName: carte-fede-migration-api
@@ -95,6 +125,12 @@ spec:
               configMap:
                 name: authentik-config
           volumeMounts:
+            - name: fpms-brand
+              mountPath: /data/media/public/fpms
+              readOnly: true
+            - name: fpms-emails
+              mountPath: /templates/email/fpms
+              readOnly: true
             - name: carte-fede-migration-api
               mountPath: /secrets/carte-fede-migration
               readOnly: true
