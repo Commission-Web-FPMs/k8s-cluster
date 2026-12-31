@@ -1,5 +1,33 @@
 # Sauvegardes et répétition de restauration
 
+## Avant de publier
+
+Ce dépôt contient les procédures et les scripts. Les deux fichiers SQL
+sont du code. `inventory.sql` calcule les décomptes et les empreintes.
+`identities.sql` lit les entrées privées dans des tables temporaires sur
+la restauration isolée, puis annule la transaction. Garder hors du clone
+les exports, les tableaux d'identités, les clés et les journaux de contrôle.
+Les SealedSecrets du cluster servent au déploiement.
+
+Après avoir ajouté les seuls chemins voulus à l'index, vérifier les objets
+Git. Après le commit, vérifier aussi les versions intermédiaires depuis
+la dernière tête distante connue. Exécuter depuis la racine du clone.
+
+```bash
+set -euo pipefail
+git diff --cached --stat
+python3 -B scripts/review/publication.py
+git fetch origin main
+python3 -B scripts/review/publication.py --since origin/main
+```
+
+Le [contrôle local](../scripts/review/publication.py) signale les chemins
+à risque, les signatures d'archives, les exports SQL et les clés, y compris
+certains fichiers renommés. Il ne consulte aucun fichier privé externe.
+En cas d'alerte, interrompre le push et préserver les originaux hors Git.
+Compléter par une revue des changements et une recherche de secrets et de
+données nominatives. Les noms et formats seuls ne suffisent pas.
+
 ## Ce qui a été vérifié le 31 décembre 2026
 
 Les exports ponctuels des VM CAP et Actif datent de 21 h 09 UTC. Ceux

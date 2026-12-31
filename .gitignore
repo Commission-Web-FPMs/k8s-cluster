@@ -1,6 +1,23 @@
 # Operator material is kept outside this working tree.
 backups/
 dumps/
+sauvegardes/
+*.sql
+!scripts/restore/identities.sql
+!scripts/restore/inventory.sql
+*.sql.*
+*.db
+*.db3
+*.zip
+*.7z
+*.gz
+*.xz
+*.zst
+*.bz2
+*.kubeconfig
+*.jsonl
+*.csv
+*.tsv
 *.age
 *.age.*
 *.agekey
