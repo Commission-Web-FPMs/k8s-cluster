@@ -4,6 +4,7 @@ Authentik est accessible sur <https://auth.fede.fpms.ac.be>. Ces guides
 décrivent la gestion des personnes et le provisionnement des accès de carte-fede.
 
 - [Audit, délégation Carte Fédé et pilote de clés d’accès](audit.md).
+- [Thème FPMs, essais et retour à l’aspect initial](theme.md).
 - [Créer et gérer les utilisateurs](./utilisateurs.md).
 - [Provisionner les groupes, le compte de service et le client OIDC de carte-fede](./carte-fede.md).
 - [Bootstrap du compte initial](../../manifests/authentik/authentik-bootstrap.md).

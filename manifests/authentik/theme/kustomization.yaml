@@ -9,6 +9,7 @@ generatorOptions:
 configMapGenerator:
   - name: authentik-fpms-brand
     files:
+      - brand.py
       - files/theme.css
       - files/logo-light.svg
       - files/logo-dark.svg

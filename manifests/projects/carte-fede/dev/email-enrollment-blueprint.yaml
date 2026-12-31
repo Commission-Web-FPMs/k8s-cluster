@@ -342,7 +342,7 @@ entries:
       activate_user_on_success: false
       token_expiry: minutes=29
       subject: 'TEST DEV — vérification Carte Fédé'
-      template: email/account_confirmation.html
+      template: email/fpms/fpms_account_confirmation.html
   - model: authentik_stages_redirect.redirectstage
     id: enrollment-done
     state: present
