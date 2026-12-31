@@ -27,6 +27,14 @@ spec:
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
+            # Éviter les écritures du WAL sur le disque du primaire PostgreSQL
+            # au moment où le premier consommateur fait lier le volume local.
+            - weight: 100
+              podAffinityTerm:
+                namespaces: [comweb-db]
+                labelSelector:
+                  matchLabels: {cnpg.io/cluster: comweb-db, cnpg.io/instanceRole: primary}
+                topologyKey: kubernetes.io/hostname
             - weight: 80
               podAffinityTerm:
                 labelSelector:

@@ -231,3 +231,24 @@
   Kubernetes interne. Nouvelle tentative automatique, les contrôles de
   stockage réussissent. Pas de suppression manuelle de hook ou de finalizer.
   La configuration dbbaa8d reste à vérifier après cette opération.
+
+## 2026-12-31 22:14 — Disponibilité et placement des collecteurs
+
+- À 22 h 07 puis 22 h 09 UTC, deux nœuds ont perdu le statut Ready.
+  Les deux VM répondaient en SSH, avec une pression complète d’E/S de
+  69 à 75 % sur une minute. Plusieurs routes ont renvoyé 502 ou 503.
+  Aucun pod du namespace monitoring. La cause n’est pas établie.
+- Les trois nœuds sont revenus Ready à 22 h 11. Les trois instances
+  PostgreSQL sont de nouveau disponibles. Réponses HTTP 200 sur les
+  disponibilités CAP et Actif DEV et sur Site Fédé MAIN, 503 sur la sonde
+  Authentik. Pas de redémarrage forcé, de suppression ni de bascule.
+- Préférences de placement pour répartir les écritures et démarrages de
+  la supervision. Ajout des échanges de pages et de la file d’E/S à la
+  collecte filtrée. Rendu Kustomize et admission stricte simulée sur les
+  trois nœuds prêts, configuration vérifiée avec promtool 3.17.0.
+- À 22 h 15, nouvelle perte du statut Ready sur le nœud du primaire.
+  Les quatre URL renvoient 503, l’API de Metrics Server est indisponible.
+  Les statuts Argo CD des sites indiquent encore Healthy. Les contrôles
+  directs restent nécessaires. Promotions des sites suspendues.
+- Validation locale de 21 tableaux (403 requêtes, 19 sélecteurs) et de
+  18 règles, dont simulations de perte de cibles et de pression soutenue.

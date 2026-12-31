@@ -73,11 +73,21 @@ def cluster():
     ], tags=KUBE)
 
 
+def pressure(resource, title):
+    return graph(title, [
+        (f'rate(node_pressure_{resource}_waiting_seconds_total{{{NODE}}}{INTERVAL})', '{{node}} · au moins une tâche'),
+        (f'rate(node_pressure_{resource}_stalled_seconds_total{{{NODE}}}{INTERVAL})', '{{node}} · toutes les tâches'),
+    ], 'percentunit', minval=0, desc='Part du temps où la ressource bloque au moins une tâche, puis toutes les '
+          'tâches actives du nœud. La première mesure inclut la seconde. Les pourcentages ne s’additionnent pas.')
+
+
 def nodes():
     starts = 'kubelet_pod_start_sli_duration_seconds_bucket'
     total = f'sum by (node) (increase({starts}{{{NODE},le="+Inf"}}[1h]))'
+    swap = f'node_memory_SwapTotal_bytes{{{NODE}}}'
+    swap_used = f'({swap} - node_memory_SwapFree_bytes{{{NODE}}})'
     return board('comweb-nodes', 'Kubernetes · Nœuds et kubelet',
-                 'Charge système, file d’attente CPU, pression mémoire, runtime et certificats kubelet.', [
+                 'Pression Linux (PSI), charge, activité du swap, mémoire et état du kubelet.', [
         row('Disponibilité'),
         stat('Nœuds indisponibles',
              f'sum(1 - kube_node_status_condition{{{NODE},condition="Ready",status="true"}})', **FAULT),
@@ -89,29 +99,45 @@ def nodes():
              f'min({{__name__=~"kubelet_certificate_manager_(client|server)_ttl_seconds",{NODE}}})',
              's', color='red', thresholds=[(604800, 'orange'), (2592000, 'green')],
              desc='Temps restant avant expiration, tous certificats clients et serveurs confondus.'),
-        row('Système'),
-        graph('CPU par mode', f'avg by (node,mode) (rate(node_cpu_seconds_total{{{NODE},mode!="idle"}}{INTERVAL}))',
-              'percentunit', legend='{{node}} · {{mode}}', **PERCENT),
+        row('Pression Linux et charge par nœud'),
+        pressure('io', 'PSI · attente d’entrées et sorties'),
+        pressure('memory', 'PSI · attente de mémoire'),
+        graph('PSI · attente du processeur', f'rate(node_pressure_cpu_waiting_seconds_total{{{NODE}}}{INTERVAL})',
+              'percentunit', legend='{{node}}', minval=0,
+              desc='Part du temps où au moins une tâche prête attend de pouvoir utiliser un cœur.'),
         graph('Charge moyenne par cœur', [
             (f'node_load{m}{{{NODE}}} / on(node) kube_node_status_capacity{{resource="cpu"}}',
              '{{node}} · ' + str(m) + ' min') for m in (1, 5, 15)
-        ], minval=0, desc='Au-delà de 1, plus de tâches actives ou bloquées que de cœurs.'),
-        graph('Mémoire disponible et swap utilisée', [
-            (f'node_memory_MemAvailable_bytes{{{NODE}}}', '{{node}} · disponible'),
-            (f'node_memory_SwapTotal_bytes{{{NODE}}} - node_memory_SwapFree_bytes{{{NODE}}}', '{{node}} · swap'),
-        ], 'bytes', minval=0),
-        graph('Temps passé en attente', [
-            (f'rate(node_pressure_{resource}_waiting_seconds_total{{{NODE}}}{INTERVAL})', '{{node}} · ' + label)
-            for resource, label in [('cpu', 'CPU'), ('memory', 'mémoire'), ('io', 'E/S')]
-        ], 'percentunit', minval=0, desc='PSI Linux. Fraction du temps avec au moins une tâche en attente.'),
+        ], minval=0, desc='Une valeur de 1 correspond à une tâche par cœur. La charge inclut aussi les tâches '
+           'en attente non interruptible. Comparer les courbes PSI pour localiser la ressource sous pression.'),
+        graph('Temps CPU par mode', f'avg by (node,mode) (rate(node_cpu_seconds_total{{{NODE},mode!="idle"}}{INTERVAL}))',
+              'percentunit', legend='{{node}} · {{mode}}', minval=0,
+              desc='Moyenne des cœurs du nœud. Sélectionner un seul nœud pour isoler ses modes CPU.'),
+        graph('Mémoire disponible',
+              f'node_memory_MemAvailable_bytes{{{NODE}}} / node_memory_MemTotal_bytes{{{NODE}}}',
+              'percentunit', legend='{{node}}', minval=0,
+              desc='Part de la RAM estimée disponible sans recours au swap. L’alerte mémoire surveille le seuil de 10 %.'),
+        row('Mémoire et swap · occupation et échanges'),
+        graph('Espace de swap utilisé', swap_used, 'bytes', legend='{{node}}', minval=0,
+              desc='Des pages peuvent rester en swap après le retour au calme. Vérifier les échanges par seconde.'),
+        graph('Taux d’occupation du swap', f'{swap_used} / ({swap} > 0)', 'percentunit',
+              legend='{{node}}', **PERCENT, desc='Seuls les nœuds disposant de swap ont un taux de remplissage.'),
+        graph('Pages échangées par seconde', [
+            (f'rate(node_vmstat_pswpin{{{NODE}}}{INTERVAL})', '{{node}} · vers la RAM'),
+            (f'rate(node_vmstat_pswpout{{{NODE}}}{INTERVAL})', '{{node}} · vers le swap'),
+        ], 'suffix: pages/s', minval=0,
+              desc='Des lectures et écritures simultanées et soutenues peuvent accompagner de fortes attentes mémoire et disque.'),
+        graph('Défauts de page majeurs par seconde', f'rate(node_vmstat_pgmajfault{{{NODE}}}{INTERVAL})',
+              'ops', legend='{{node}}', minval=0,
+              desc='Défauts nécessitant une lecture depuis le stockage. Ils peuvent aussi concerner des fichiers.'),
         graph('Mémoire utilisable, caches et tampons', [
             (f'node_memory_MemTotal_bytes{{{NODE}}}', '{{node}} · total utilisable'),
             (f'node_memory_Cached_bytes{{{NODE}}} + node_memory_Buffers_bytes{{{NODE}}}', '{{node}} · cache et tampons'),
         ], 'bytes', minval=0),
-        graph('Blocage complet des tâches actives', [
-            (f'rate(node_pressure_{resource}_stalled_seconds_total{{{NODE}}}{INTERVAL})', '{{node}} · ' + label)
-            for resource, label in [('memory', 'mémoire'), ('io', 'E/S')]
-        ], 'percentunit', minval=0, desc='PSI Linux. Fraction du temps où toutes les tâches actives attendent la ressource.'),
+        table('Pods les plus consommateurs de mémoire',
+              f'topk(10, sum by (node,namespace,pod) (container_memory_working_set_bytes{{job="cadvisor",{NODE}}}))',
+              w=12, unit='bytes', columns={'node': 'Nœud', 'namespace': 'Namespace', 'pod': 'Pod', 'Value': 'Mémoire active'},
+              desc='Classement actuel des pods des nœuds sélectionnés. Les processus hôtes ne figurent pas dans cette liste.'),
         row('Kubelet et exécution des pods'),
         graph('Pods et capacité', [
             (f'kubelet_running_pods{{{NODE}}}', '{{node}} · en cours'),
@@ -246,9 +272,10 @@ def pods():
 def storage():
     phase = f'kube_persistentvolumeclaim_status_phase{{{PVC},phase="Bound"}}'
     requested = f'kube_persistentvolumeclaim_resource_requests_storage_bytes{{{PVC}}}'
-    size = 'node_filesystem_size_bytes{mountpoint="/nodefs"}'
-    avail = 'node_filesystem_avail_bytes{mountpoint="/nodefs"}'
-    free = 'node_filesystem_free_bytes{mountpoint="/nodefs"}'
+    filesystem = f'{{mountpoint="/nodefs",{NODE}}}'
+    size = 'node_filesystem_size_bytes' + filesystem
+    avail = 'node_filesystem_avail_bytes' + filesystem
+    free = 'node_filesystem_free_bytes' + filesystem
     pvc_labels = {'namespace': 'Namespace', 'persistentvolumeclaim': 'PVC'}
     return board('comweb-storage', 'Kubernetes · Volumes et disques',
                  'Les demandes sont logiques. Avec local-path, plusieurs PVC utilisent le même disque.', [
@@ -267,36 +294,51 @@ def storage():
               f'sort(kubelet_volume_stats_available_bytes{{{PVC}}})',
               w=12, unit='bytes', columns={**pvc_labels, 'node': 'Nœud', 'Value': 'Disponible'},
               desc='Un même disque peut figurer sur plusieurs lignes. Ne pas additionner ces valeurs.'),
-        row('Volumes persistants et disques · tout le cluster'),
+        row('Volumes persistants · tout le cluster'),
         graph('Volumes par phase', 'sum by (phase) (kube_persistentvolume_status_phase)', legend='{{phase}}', stack=True),
         graph('Capacités déclarées par phase',
               'sum by (phase) (kube_persistentvolume_status_phase * on(persistentvolume) group_left kube_persistentvolume_capacity_bytes)',
               'bytes', legend='{{phase}}', stack=True,
               desc='Capacité logique des PV, y compris ceux conservés après libération.'),
-        graph('Occupation du disque local', [
-            (f'1 - {free} / {size}', '{{node}} · utilisé'),
-            (f'1 - {avail} / {size}', '{{node}} · utilisé et réservé'),
-        ], 'percentunit', **PERCENT, desc='Système de fichiers des volumes locaux du kubelet, observé via un emptyDir.'),
-        graph('Inodes occupés',
-              '1 - node_filesystem_files_free{mountpoint="/nodefs"} / (node_filesystem_files{mountpoint="/nodefs"} > 0)',
-              'percentunit', legend='{{node}}', **PERCENT),
-        graph('Débit des disques', [
-            (f'rate(node_disk_read_bytes_total{INTERVAL})', '{{node}} · {{device}} · lecture'),
-            (f'rate(node_disk_written_bytes_total{INTERVAL})', '{{node}} · {{device}} · écriture'),
-        ], 'Bps', minval=0),
-        graph('Temps d’activité des disques', f'rate(node_disk_io_time_seconds_total{INTERVAL})',
-              'percentunit', legend='{{node}} · {{device}}', **PERCENT),
+        row('Pression sur les disques · filtre nœud'),
+        pressure('io', 'PSI · attente d’entrées et sorties'),
+        graph('CPU en attente d’E/S',
+              f'avg by (node) (rate(node_cpu_seconds_total{{{NODE},mode="iowait"}}{INTERVAL}))',
+              'percentunit', legend='{{node}}', minval=0,
+              desc='Temps CPU inactif attribué aux entrées et sorties, moyenné sur les cœurs. À comparer au PSI des tâches.'),
+        graph('Opérations simultanées par disque',
+              f'rate(node_disk_io_time_weighted_seconds_total{{{NODE}}}{INTERVAL})',
+              legend='{{node}} · {{device}}', minval=0,
+              desc='Nombre moyen d’opérations en attente ou en traitement. Une hausse accompagnée de latence indique que les E/S s’accumulent.'),
+        graph('Temps d’activité des disques', f'rate(node_disk_io_time_seconds_total{{{NODE}}}{INTERVAL})',
+              'percentunit', legend='{{node}} · {{device}}', **PERCENT,
+              desc='Fraction du temps où le disque a traité des E/S. Les disques capables de parallélisme peuvent rester actifs sans saturation.'),
         graph('Opérations disque par seconde', [
-            (f'rate(node_disk_reads_completed_total{INTERVAL})', '{{node}} · {{device}} · lecture'),
-            (f'rate(node_disk_writes_completed_total{INTERVAL})', '{{node}} · {{device}} · écriture'),
+            (f'rate(node_disk_reads_completed_total{{{NODE}}}{INTERVAL})', '{{node}} · {{device}} · lecture'),
+            (f'rate(node_disk_writes_completed_total{{{NODE}}}{INTERVAL})', '{{node}} · {{device}} · écriture'),
         ], 'iops', minval=0),
         graph('Durée moyenne par opération disque', [
-            (f'rate(node_disk_{op}_time_seconds_total{INTERVAL}) / (rate(node_disk_{op}s_completed_total{INTERVAL}) > 0)',
+            (f'rate(node_disk_{op}_time_seconds_total{{{NODE}}}{INTERVAL}) / '
+             f'(rate(node_disk_{op}s_completed_total{{{NODE}}}{INTERVAL}) > 0)',
              '{{node}} · {{device}} · ' + label) for op, label in [('read', 'lecture'), ('write', 'écriture')]
         ], 's', minval=0, desc='Une période sans opération ne produit aucune moyenne.'),
+        graph('Débit des disques', [
+            (f'rate(node_disk_read_bytes_total{{{NODE}}}{INTERVAL})', '{{node}} · {{device}} · lecture'),
+            (f'rate(node_disk_written_bytes_total{{{NODE}}}{INTERVAL})', '{{node}} · {{device}} · écriture'),
+        ], 'Bps', minval=0),
+        graph('Espace disponible sur le disque local', avail, 'bytes', legend='{{node}}', minval=0,
+              desc='Blocs disponibles hors réserve du système, sur le disque utilisé pour les volumes locaux du kubelet.'),
+        graph('Occupation du disque local', [
+            (f'1 - {free} / ({size} > 0)', '{{node}} · utilisé'),
+            (f'1 - {avail} / ({size} > 0)', '{{node}} · utilisé et réservé'),
+        ], 'percentunit', **PERCENT, desc='Système de fichiers des volumes locaux du kubelet, observé via un emptyDir.'),
+        graph('Inodes occupés',
+              f'1 - node_filesystem_files_free{filesystem} / (node_filesystem_files{filesystem} > 0)',
+              'percentunit', legend='{{node}}', **PERCENT),
     ], variables=[
         var('namespace', 'Namespace', 'label_values(kube_persistentvolumeclaim_info, namespace)'),
         var('pvc', 'PVC', f'label_values(kube_persistentvolumeclaim_info{{{NS}}}, persistentvolumeclaim)'),
+        node_var(),
     ], tags=[*KUBE, 'stockage'])
 
 
@@ -314,9 +356,10 @@ def api():
              f'sum(up{{{selector}}}) / count(kube_node_status_condition{{{NODE},condition="Ready",status="true"}})',
              'percentunit', **READY, desc='Ce cluster k0s attend un serveur API sur chacun de ses nœuds.'),
         stat('Requêtes par seconde', f'sum({requests})', 'reqps', color='blue'),
-        stat('Erreurs serveur',
-             f'sum(rate(apiserver_request_total{{{selector},code=~"5.."}}[10m])) / (sum({requests}) > 0)',
-             'percentunit', thresholds=[(0.001, 'orange'), (0.01, 'red')]),
+        stat('Réponses HTTP 5xx',
+             f'(sum(rate(apiserver_request_total{{{selector},code=~"5.."}}[10m])) or vector(0)) / (sum({requests}) > 0)',
+             'percentunit', thresholds=[(0.001, 'orange'), (0.01, 'red')],
+             desc='Zéro si le trafic mesuré ne contient aucun 5xx. Aucun taux sans requête observée.'),
         stat('Fichier de stockage etcd', f'max(apiserver_storage_size_bytes{{{selector}}})', 'bytes',
              color='blue', desc='Taille physique maximale rapportée par les serveurs API. Les copies ne sont pas cumulées.'),
         graph('Trafic par verbe', f'sum by (verb) ({requests})', 'reqps', legend='{{verb}}', stack=True),

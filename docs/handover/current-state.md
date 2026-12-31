@@ -39,3 +39,13 @@ Socle 4a5a8a3 appliqué. Namespace actif, quota, deux politiques réseau et
 classe de stockage présents. L’application dédiée et ses 21 tableaux ont
 passé la validation locale et l’admission serveur simulée. Contrôler leur
 [réconciliation et les sondes](../monitoring.md) après publication.
+
+## Disponibilité à 22 h 15 UTC
+
+Après un rétablissement des trois nœuds et des trois instances CNPG, le
+nœud du primaire a de nouveau perdu le statut Ready. Les sondes publiques
+de CAP DEV, Actif DEV, Site Fédé MAIN et Authentik renvoient 503. L’opération root
+`90b9c07` réessaie son hook OIDC de recette, aucun pod de supervision
+n’a démarré. Vérifier les services et les [contrôles](../monitoring.md)
+après rétablissement. Les nouvelles préférences de placement concernent
+uniquement Grafana, son provisionnement et Prometheus.

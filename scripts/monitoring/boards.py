@@ -83,6 +83,7 @@ def graph(title, expr, unit="short", *, w=12, h=8, legend="", desc="", stack=Fal
 def table(title, expr, unit="short", *, w=24, h=8, columns=None, desc="", legend=""):
     panel = _panel("table", title, expr, unit, w, h, legend, desc)
     panel["options"] = {"showHeader": True, "cellHeight": "sm"}
+    panel["fieldConfig"]["defaults"]["custom"] = {"wrapText": True, "wrapHeaderText": True}
     if columns:
         panel["transformations"] = [
             {"id": "filterFieldsByName", "options": {"include": {"names": list(columns)}}},

@@ -21,6 +21,16 @@ Sur les trois nœuds, le contrôle du 31 décembre 2026 à 21 h 45 UTC donnait
 Il faut limiter la collecte et son historique, et surveiller le disque de
 l’hôte ainsi que le processus qui stocke les séries.
 
+Au premier placement du volume, le planificateur préfère un nœud différent
+du primaire PostgreSQL pour le journal de Prometheus. Grafana préfère un
+autre nœud que Prometheus et le worker Authentik. Le Job OIDC évite si
+possible les nœuds qui hébergent Authentik. Ces préférences ne déplacent
+aucun volume existant et laissent le planificateur choisir un autre nœud
+éligible en cas de panne. Pour diagnostiquer un ralentissement, comparer
+les temps bloqués en E/S et en mémoire (PSI) avec les échanges de pages
+de swap et la charge du disque. Le seul volume de swap occupé ne donne
+pas son débit.
+
 ## Metrics Server
 
 k0s gère déjà `kube-system/metrics-server` via la pile `metricserver`.
@@ -73,9 +83,14 @@ La vue **Explorer les métriques** permet d’inspecter chaque famille conservé
 par collecteur. Les vues des nœuds, pods, volumes, contrôleurs, API, DNS,
 passerelle, PostgreSQL, OIDC et GitOps servent au diagnostic détaillé.
 
-Les [14 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
+Les [18 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
 signalent entre autres les sondes en échec, les certificats arrivant à échéance,
 les écarts de déploiement, la pression mémoire et les incidents de réplication.
+Une disparition partielle de cibles reste visible même quand le collecteur
+retire ses séries. Sur les nœuds, les alertes PSI surveillent le temps où
+toutes les tâches non oisives sont bloquées. Un blocage de plus de 20 % du
+temps en E/S ou de plus de 5 % en mémoire, en moyenne sur trois minutes,
+doit persister deux minutes pour déclencher l’alerte.
 Elles ne déclenchent aucun envoi externe. Si Prometheus s’arrête, ses propres
 règles cessent aussi d’être évaluées.
 
@@ -105,6 +120,7 @@ python3 -B scripts/monitoring/render.py --check
 python3 -B scripts/monitoring/check.py
 promtool check config --syntax-only manifests/monitoring/prometheus/config/prometheus.yml
 promtool check rules manifests/monitoring/prometheus/config/alerts.yml
+promtool test rules scripts/monitoring/tests/alerts.yml
 kubectl --context=comweb-k8s-dev kustomize manifests
 kubectl --context=comweb-k8s-dev apply --dry-run=server -k manifests/monitoring/bootstrap
 kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifests/monitoring
@@ -135,7 +151,7 @@ L’intervalle habituel est de 60 secondes et celui des trois API de
 120 secondes. Les [filtres](../manifests/monitoring/prometheus/config/prometheus.yml)
 limitent les familles, les dimensions et la taille des collectes. Prometheus
 compresse son journal et supprime les blocs complets les plus anciens au
-premier seuil atteint entre 15 jours et 4 Go. Les blocs ouverts, le WAL et
+premier seuil atteint entre 15 jours et 4 Gio. Les blocs ouverts, le WAL et
 le compactage requièrent une marge supplémentaire. Surveiller la croissance
 dans **Supervision** et l’espace physique dans **Volumes et disques**.
 Le volume local de 6 Gio n’est pas répliqué. La perte du nœud peut rendre

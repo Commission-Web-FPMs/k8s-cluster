@@ -32,6 +32,8 @@ spec:
             - --collector.cpu
             - --collector.loadavg
             - --collector.meminfo
+            - --collector.vmstat
+            - --collector.vmstat.fields=^(pswpin|pswpout|pgmajfault)$
             - --collector.pressure
             - --collector.stat
             - --collector.diskstats

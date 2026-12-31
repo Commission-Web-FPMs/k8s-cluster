@@ -15,6 +15,19 @@ groups:
         labels: {severity: avertissement}
         annotations:
           summary: "Vérifier la découverte des collecteurs et la liste des sondes."
+      # Une cible retirée de la découverte n'a plus de série up, même à zéro.
+      # Compter les nœuds distincts malgré les pods en cours de remplacement.
+      # CNPG attend trois instances indépendamment de leur placement.
+      - alert: CiblesManquantes
+        expr: |
+          count by (job) (
+            group by (job, node) (up{job=~"apiserver|kubelet(-resource|-probes)?|cadvisor|node-exporter|traefik"})
+          ) < scalar(count(kube_node_status_condition{condition="Ready",status="true"}))
+          or count by (job) (up{job="cnpg"}) < 3
+        for: 5m
+        labels: {severity: avertissement}
+        annotations:
+          summary: "La découverte de {{ $labels.job }} ne couvre plus toutes les cibles attendues."
       - alert: EchecHTTPS
         expr: probe_success == 0
         for: 3m
@@ -34,11 +47,14 @@ groups:
         annotations:
           summary: "Vérifier la synchronisation et la santé de {{ $labels.name }}."
       - alert: APIIndisponible
-        expr: max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"}) > 0
+        expr: |
+          max by (name) (aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"}) > 0
+          or (absent(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})
+              and on() (up{job="apiserver"} == 1))
         for: 5m
         labels: {severity: avertissement}
         annotations:
-          summary: "L’API de Metrics Server est indisponible."
+          summary: "L’API de Metrics Server est absente ou indisponible."
       - alert: PostgreSQLDegrade
         expr: sum(cnpg_pg_replication_in_recovery == bool 0) != 1 or max(cnpg_pg_replication_streaming_replicas) < 2 or absent(cnpg_pg_replication_in_recovery)
         for: 10m
@@ -54,6 +70,16 @@ groups:
         labels: {severity: critique}
         annotations:
           summary: "Le nœud {{ $labels.node }} ne signale plus Ready."
+      # Compter les objets, y compris ceux à Ready=False ou Unknown. Une panne
+      # de kube-state-metrics est déjà signalée par le contrôle des collectes.
+      - alert: NoeudManquant
+        expr: |
+          (count(kube_node_status_condition{condition="Ready",status="true"}) or vector(0)) < 3
+          and on() (up{job="kube-state-metrics"} == 1)
+        for: 3m
+        labels: {severity: critique}
+        annotations:
+          summary: "Kubernetes recense moins de trois nœuds. Vérifier l’inventaire du cluster."
       - alert: DisquePresquePlein
         expr: node_filesystem_avail_bytes{mountpoint="/nodefs"} / node_filesystem_size_bytes{mountpoint="/nodefs"} < 0.15
         for: 10m
@@ -66,6 +92,21 @@ groups:
         labels: {severity: avertissement}
         annotations:
           summary: "Moins de 10 % de mémoire disponible sur {{ $labels.node }}."
+      # PSI full mesure le temps où toutes les tâches actives sont bloquées.
+      # Le noyau peut déjà passer ce temps à échanger des pages en mémoire
+      # alors que MemAvailable reste au-dessus du seuil précédent.
+      - alert: BlocageEntreesSorties
+        expr: rate(node_pressure_io_stalled_seconds_total{job="node-exporter"}[3m]) > 0.20
+        for: 2m
+        labels: {severity: critique}
+        annotations:
+          summary: "Sur {{ $labels.node }}, les E/S bloquent toutes les tâches actives plus de 20 % du temps."
+      - alert: BlocageMemoire
+        expr: rate(node_pressure_memory_stalled_seconds_total{job="node-exporter"}[3m]) > 0.05
+        for: 2m
+        labels: {severity: critique}
+        annotations:
+          summary: "Sur {{ $labels.node }}, la mémoire bloque toutes les tâches actives plus de 5 % du temps."
       - alert: DeploiementIncomplet
         expr: kube_deployment_status_replicas_available < kube_deployment_spec_replicas
         for: 10m

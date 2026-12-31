@@ -18,6 +18,20 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 80
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: prometheus}
+                topologyKey: kubernetes.io/hostname
+            - weight: 100
+              podAffinityTerm:
+                namespaces: [authentik]
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: authentik, app.kubernetes.io/component: worker}
+                topologyKey: kubernetes.io/hostname
       securityContext:
         runAsNonRoot: true
         runAsUser: 472

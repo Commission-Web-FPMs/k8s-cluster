@@ -4,7 +4,7 @@ storage:
   tsdb:
     retention:
       time: 15d
-      size: 4GB
+      size: 4GiB
 
 global:
   scrape_interval: 60s
@@ -161,7 +161,7 @@ scrape_configs:
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: "node_(cpu_seconds_total|boot_time_seconds|load(1|5|15)|memory_(MemAvailable|MemTotal|SwapTotal|SwapFree|Cached|Buffers)_bytes|\
-          disk_(read_bytes|written_bytes|io_time_seconds|reads_completed|writes_completed|read_time_seconds|write_time_seconds)_total|\
+          vmstat_(pswpin|pswpout|pgmajfault)|disk_(read_bytes|written_bytes|io_time(_weighted)?_seconds|reads_completed|writes_completed|read_time_seconds|write_time_seconds)_total|\
           filesystem_(size_bytes|avail_bytes|free_bytes|files|files_free|device_error)|pressure_(cpu|io|memory)_(waiting|stalled)_seconds_total|scrape_collector_success)"
         action: keep
 

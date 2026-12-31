@@ -18,7 +18,7 @@ ALERTS = 'sum(ALERTS{alertstate="firing"}) or (0 * min(up{job="prometheus"} == 1
 
 
 def directory(title, entries):
-    return {"type": "text", "title": title, "gridPos": {"w": 8, "h": 7},
+    return {"type": "text", "title": title, "gridPos": {"w": 8, "h": 6},
             "options": {"mode": "markdown", "content": "\n".join(
                 f"- [{label}](/d/comweb-{uid}/{uid})" for uid, label in entries)}}
 
@@ -27,11 +27,12 @@ def overview():
     return board("comweb-home", "Commission Web · Vue d’ensemble",
                  "État des services du cluster k0s. Les mesures proviennent du cluster, y compris les sondes HTTPS.", [
         stat("Alertes actives", ALERTS, **FAULT),
-        stat("Contrôles HTTPS réussis", f"avg({PROBES})", "percentunit", **READY,
+        stat("Sondes HTTPS", f"avg({PROBES})", "percentunit", **READY,
              desc="Les points d’entrée de recette protégés doivent refuser les accès anonymes."),
-        stat("Applications Argo CD saines",
-             'sum(argocd_app_info{health_status="Healthy",sync_status="Synced"}) / sum(argocd_app_info)',
-             "percentunit", **READY),
+        stat("GitOps sain",
+             '(sum(argocd_app_info{health_status="Healthy",sync_status="Synced"}) or (0 * sum(argocd_app_info))) '
+             '/ sum(argocd_app_info)', "percentunit", **READY,
+             desc="Part des applications Argo CD synchronisées et saines."),
         stat("Nœuds prêts", 'avg(kube_node_status_condition{condition="Ready",status="true"})',
              "percentunit", **READY),
         directory("Applications", [("carte", "Carte Fédé"), ("fede", "Site Fédé"), ("cap", "Site CAP"),
@@ -110,6 +111,10 @@ def explorer():
         tags=["prometheus"])
 
 
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
 def render():
     files = {}
     dashboards = [overview(), alerts(), explorer(), *apps.dashboards(), *infra.dashboards(), *services.dashboards()]
@@ -119,7 +124,6 @@ def render():
             raise ValueError(f"Nom de tableau dupliqué {name}")
         # Une ligne par panneau garde les diffs lisibles et la ConfigMap compacte.
         panels = dashboard.pop("panels")
-        encode = lambda obj: json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         files[name] = (encode(dashboard)[:-1] + ',\n"panels":[\n' +
                        ",\n".join(encode(panel) for panel in panels) + "\n]}\n")
     files["kustomization.yaml"] = """# Généré par scripts/monitoring/render.py
@@ -141,7 +145,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="détecter les écarts sans écrire")
     check = parser.parse_args().check
-    OUTPUT.mkdir(exist_ok=True, parents=True)
+    if not check:
+        OUTPUT.mkdir(exist_ok=True, parents=True)
     files = render()
     extra = {path.name for path in OUTPUT.glob("*.json")} - files.keys()
     if extra:

@@ -1,0 +1,130 @@
+# Depuis la racine du dépôt, promtool test rules scripts/monitoring/tests/alerts.yml
+rule_files:
+  - ../../../manifests/monitoring/prometheus/config/alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - name: Perte de cibles malgré le chevauchement de deux pods sur un même nœud
+    interval: 1m
+    input_series:
+      - {series: 'kube_node_status_condition{node="n1",condition="Ready",status="true"}', values: '1x12'}
+      - {series: 'kube_node_status_condition{node="n2",condition="Ready",status="true"}', values: '1x12'}
+      - {series: 'kube_node_status_condition{node="n3",condition="Ready",status="true"}', values: '1x12'}
+      - {series: 'up{job="traefik",node="n1",pod="a"}', values: '1x12'}
+      - {series: 'up{job="traefik",node="n1",pod="b"}', values: '_x2 1x6 stale'}
+      - {series: 'up{job="traefik",node="n2",pod="c"}', values: '1x12'}
+      - {series: 'up{job="traefik",node="n3",pod="d"}', values: '1x1 stale _x6 1x3'}
+      - {series: 'up{job="cnpg",pod="db1"}', values: '1x12'}
+      - {series: 'up{job="cnpg",pod="db2"}', values: '1x12'}
+      - {series: 'up{job="cnpg",pod="db3"}', values: '1x1 stale _x6 1x3'}
+      # Un remplacement de quatre minutes doit rester sous le délai de cinq minutes.
+      - {series: 'up{job="node-exporter",node="n1"}', values: '1x12'}
+      - {series: 'up{job="node-exporter",node="n2"}', values: '1x12'}
+      - {series: 'up{job="node-exporter",node="n3"}', values: '1x1 stale _x3 1x6'}
+    alert_rule_test:
+      - {alertname: CiblesManquantes, eval_time: 6m, exp_alerts: []}
+      - alertname: CiblesManquantes
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {job: traefik, severity: avertissement}
+            exp_annotations:
+              summary: "La découverte de traefik ne couvre plus toutes les cibles attendues."
+          - exp_labels: {job: cnpg, severity: avertissement}
+            exp_annotations:
+              summary: "La découverte de cnpg ne couvre plus toutes les cibles attendues."
+      - {alertname: CiblesManquantes, eval_time: 9m, exp_alerts: []}
+
+  - name: Distinguer un nœud non prêt, sa disparition et une panne de collecte
+    interval: 1m
+    input_series:
+      - {series: 'up{job="kube-state-metrics"}', values: '1x16 0x6'}
+      - {series: 'kube_node_status_condition{node="n1",condition="Ready",status="true"}', values: '1x16 stale'}
+      - {series: 'kube_node_status_condition{node="n2",condition="Ready",status="true"}', values: '1x1 0x4 1x9 stale'}
+      - {series: 'kube_node_status_condition{node="n3",condition="Ready",status="true"}', values: '1x7 stale _x6 1x1 stale'}
+    alert_rule_test:
+      - alertname: NoeudIndisponible
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {node: n2, condition: Ready, status: "true", severity: critique}
+            exp_annotations:
+              summary: "Le nœud n2 ne signale plus Ready."
+      - {alertname: NoeudManquant, eval_time: 5m, exp_alerts: []}
+      - {alertname: NoeudIndisponible, eval_time: 7m, exp_alerts: []}
+      - {alertname: NoeudManquant, eval_time: 10m, exp_alerts: []}
+      - alertname: NoeudManquant
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels: {severity: critique}
+            exp_annotations:
+              summary: "Kubernetes recense moins de trois nœuds. Vérifier l’inventaire du cluster."
+      - {alertname: NoeudManquant, eval_time: 15m, exp_alerts: []}
+      - {alertname: NoeudManquant, eval_time: 22m, exp_alerts: []}
+
+  - name: API Metrics Server indisponible puis absente, rétablie et enfin non observable
+    interval: 1m
+    input_series:
+      - {series: 'up{job="apiserver",node="n1"}', values: '1x12 0x7'}
+      - series: 'aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io",node="n1"}'
+        values: '0x1 1x2 stale _x4 0x2 stale'
+    alert_rule_test:
+      - {alertname: APIIndisponible, eval_time: 6m, exp_alerts: []}
+      - alertname: APIIndisponible
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {name: v1beta1.metrics.k8s.io, severity: avertissement}
+            exp_annotations:
+              summary: "L’API de Metrics Server est absente ou indisponible."
+      - {alertname: APIIndisponible, eval_time: 10m, exp_alerts: []}
+      - {alertname: APIIndisponible, eval_time: 19m, exp_alerts: []}
+
+  - name: Blocages PSI prolongés malgré 12,5 % de mémoire disponible
+    interval: 1m
+    input_series:
+      # Sur n1, 42 secondes bloquées par minute en E/S (70 %) et 9 en mémoire
+      # (15 %). Les seuils de 20 % et 5 % visent une dégradation soutenue.
+      - {series: 'node_memory_MemTotal_bytes{node="n1"}', values: '4294967296x15'}
+      - {series: 'node_memory_MemAvailable_bytes{node="n1"}', values: '536870912x15'}
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node-exporter",node="n1"}', values: '0+1x4 46+42x5 257+1x4'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node-exporter",node="n1"}', values: '0+0.03x4 9.12+9x5 54.15+0.03x4'}
+      # Un pic isolé de même amplitude sur n2 ne doit pas déclencher d’alerte.
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node-exporter",node="n2"}', values: '0x3 42x11'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node-exporter",node="n2"}', values: '0x3 9x11'}
+    alert_rule_test:
+      - {alertname: BlocageEntreesSorties, eval_time: 6m, exp_alerts: []}
+      - {alertname: BlocageMemoire, eval_time: 6m, exp_alerts: []}
+      - alertname: BlocageEntreesSorties
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {job: node-exporter, node: n1, severity: critique}
+            exp_annotations:
+              summary: "Sur n1, les E/S bloquent toutes les tâches actives plus de 20 % du temps."
+      - alertname: BlocageMemoire
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {job: node-exporter, node: n1, severity: critique}
+            exp_annotations:
+              summary: "Sur n1, la mémoire bloque toutes les tâches actives plus de 5 % du temps."
+      - {alertname: MemoireSousPression, eval_time: 11m, exp_alerts: []}
+      - {alertname: BlocageEntreesSorties, eval_time: 12m, exp_alerts: []}
+      - {alertname: BlocageMemoire, eval_time: 12m, exp_alerts: []}
+
+  - name: Seuils PSI indépendants à 12 secondes par minute en E/S et 3 secondes en mémoire
+    interval: 1m
+    input_series:
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node-exporter",node="n1"}', values: '0+12.1x7'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node-exporter",node="n1"}', values: '0+2.9x7'}
+      - {series: 'node_pressure_io_stalled_seconds_total{job="node-exporter",node="n2"}', values: '0+11.9x7'}
+      - {series: 'node_pressure_memory_stalled_seconds_total{job="node-exporter",node="n2"}', values: '0+3.1x7'}
+    alert_rule_test:
+      - alertname: BlocageEntreesSorties
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {job: node-exporter, node: n1, severity: critique}
+            exp_annotations:
+              summary: "Sur n1, les E/S bloquent toutes les tâches actives plus de 20 % du temps."
+      - alertname: BlocageMemoire
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {job: node-exporter, node: n2, severity: critique}
+            exp_annotations:
+              summary: "Sur n2, la mémoire bloque toutes les tâches actives plus de 5 % du temps."
