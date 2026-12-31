@@ -339,3 +339,20 @@
   consommateur partagent la vague 2. Essai local du moteur Prometheus
   3.17.0, plafonds de 15 jours et 4 Gio, relecture à chaud validée.
   Le démarrage réel reste séparé de ces tests.
+
+## 2026-12-31 23:06 — Configuration GitOps et préparation du client Grafana
+
+- Applications `monitoring-identity` et `monitoring` Synced, Healthy et
+  opération Succeeded sur `37156f2`. Les deux SealedSecrets sont Synced.
+  Les 21 fichiers de la ConfigMap correspondent octet par octet aux fichiers
+  Git, soit 384 377 octets. La racine traite encore ses hooks PostSync.
+- Le Job de recette CAP et Actif a terminé en 26 secondes hors du nœud du
+  primaire. Le Job Grafana privilégie à son tour un hôte distinct du serveur
+  de dépôts, du fournisseur d’identité et du primaire. Le contrôleur a
+  accepté les quatre objets de la configuration OIDC en simulation.
+- Essai local du moteur de politiques et du profil du tag Authentik
+  2026.8.2 avec Django et SQLite en mémoire. Sur 256 combinaisons de groupes,
+  32 refus, 32 lectures et 192 éditions. Aucun utilisateur enregistré.
+  Les événements d’import restent en mémoire avant formatage pour éviter
+  l’affichage accidentel de la valeur d’une balise `!File`. Cinq échecs et
+  une réussite simulés sans restitution de la valeur témoin.

@@ -56,3 +56,12 @@ Applications de supervision n’ont pas encore été créées. L’amorçage Git
 est limité aux configurations, aux tableaux et aux SealedSecrets pendant
 la reprise. Vérifier les baux, les services, le SSO et le primaire avant
 d’activer successivement le Job OIDC, les collecteurs et Grafana.
+
+## Reprise à 23 h 06 UTC
+
+Sur `37156f2`, Argo CD a créé les deux Applications de supervision. Les
+deux SealedSecrets sont synchronisés et les 21 définitions de tableau
+en place correspondent à Git. Les deux MySQL répondent sur des nœuds
+distincts. Les deux API DEV et le SSO ont répondu 200. Les opérations
+PostSync de la racine restent à surveiller. Le déploiement du client
+Grafana, puis celui de la collecte et de la route, restent à confirmer.

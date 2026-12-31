@@ -34,6 +34,13 @@ spec:
                 labelSelector:
                   matchLabels: {cnpg.io/cluster: comweb-db, cnpg.io/instanceRole: primary}
                 topologyKey: kubernetes.io/hostname
+            # Conserver de la marge pour la génération des manifests GitOps.
+            - weight: 40
+              podAffinityTerm:
+                namespaces: [argocd]
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: argocd-repo-server}
+                topologyKey: kubernetes.io/hostname
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000

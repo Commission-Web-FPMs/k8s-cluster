@@ -7,6 +7,7 @@ from authentik.core.models import Application, Group, PropertyMapping, Provider,
 from authentik.policies.engine import PolicyEngine
 from authentik.providers.oauth2.models import OAuth2Provider, ScopeMapping
 from django.db import transaction
+from structlog.testing import capture_logs
 
 
 VIEWERS = "grafana-viewers"
@@ -73,30 +74,43 @@ def check_access(app, profile):
             raise RuntimeError("Test des permissions Grafana en échec")
 
 
-with transaction.atomic():
-    if Path("/oidc/client-id").read_text() != "grafana":
-        raise RuntimeError("Identifiant de client OIDC incorrect")
-    check_ownership()
-    blueprint = Importer.from_string(Path("/grafana/client.yaml").read_text())
-    valid, _ = blueprint.validate()
-    if not valid or not blueprint.apply():
-        raise RuntimeError("Échec du blueprint Grafana")
+# Un rendu de balise !File peut résoudre le secret. Intercepter les événements
+# avant leur formatage dans le seul processus du Job et ne restituer que
+# l’étape en cas d’erreur. La transaction doit sortir en échec avant le Job.
+stage = "contrôle du client"
+try:
+    with capture_logs(), transaction.atomic():
+        if Path("/oidc/client-id").read_text() != "grafana":
+            raise RuntimeError("Identifiant de client OIDC incorrect")
+        check_ownership()
+        stage = "validation du blueprint"
+        blueprint = Importer.from_string(Path("/grafana/client.yaml").read_text())
+        valid, _ = blueprint.validate()
+        if not valid:
+            raise RuntimeError("Blueprint invalide")
+        stage = "application du blueprint"
+        if not blueprint.apply():
+            raise RuntimeError("Échec du blueprint Grafana")
 
-    app = Application.objects.get(slug="grafana")
-    provider = OAuth2Provider.objects.get(pk=app.provider_id, client_id="grafana")
-    if (
-        provider.client_type != "confidential"
-        or provider.grant_types != ["authorization_code"]
-        or provider.issuer_mode != "per_provider"
-        or not provider.include_claims_in_id_token
-        or not provider.signing_key_id
-        or not compare_digest(provider.client_secret, Path("/oidc/client-secret").read_text())
-        or [(uri.matching_mode, uri.url) for uri in provider.redirect_uris] != [("strict", CALLBACK)]
-    ):
-        raise RuntimeError("Configuration OIDC Grafana non conforme")
-    scopes = ScopeMapping.objects.filter(provider=provider)
-    if sorted(scopes.values_list("scope_name", flat=True)) != ["email", "openid", "profile"]:
-        raise RuntimeError("Scopes Grafana non conformes")
-    check_access(app, scopes.get(name="grafana-profile", scope_name="profile"))
+        stage = "contrôle du fournisseur"
+        app = Application.objects.get(slug="grafana")
+        provider = OAuth2Provider.objects.get(pk=app.provider_id, client_id="grafana")
+        if (
+            provider.client_type != "confidential"
+            or provider.grant_types != ["authorization_code"]
+            or provider.issuer_mode != "per_provider"
+            or not provider.include_claims_in_id_token
+            or not provider.signing_key_id
+            or not compare_digest(provider.client_secret, Path("/oidc/client-secret").read_text())
+            or [(uri.matching_mode, uri.url) for uri in provider.redirect_uris] != [("strict", CALLBACK)]
+        ):
+            raise RuntimeError("Configuration OIDC Grafana non conforme")
+        scopes = ScopeMapping.objects.filter(provider=provider)
+        if sorted(scopes.values_list("scope_name", flat=True)) != ["email", "openid", "profile"]:
+            raise RuntimeError("Scopes Grafana non conformes")
+        stage = "contrôle des permissions"
+        check_access(app, scopes.get(name="grafana-profile", scope_name="profile"))
+except Exception:
+    raise SystemExit(f"Échec du provisionnement OIDC Grafana ({stage})") from None
 
 print("Grafana OIDC validé, six profils synthétiques contrôlés")
