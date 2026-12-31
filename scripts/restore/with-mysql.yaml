@@ -1,0 +1,54 @@
+# Strategic merge patch for the cross-application rehearsal only.
+spec:
+  containers:
+    - name: postgres
+      volumeMounts:
+        - name: identity-check
+          mountPath: /check
+    - name: mysql
+      image: docker.io/library/mysql@sha256:0275a35e79c60caae68fac520602d9f6897feb9b0941a1471196b1a01760e581
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      command:
+        - /bin/bash
+        - -ec
+        - |
+          umask 077
+          mkdir /tmp/mysql
+          flags=(--no-defaults --datadir=/tmp/mysql --skip-networking --mysqlx=OFF
+            --socket=/tmp/mysql.sock --pid-file=/tmp/mysql.pid --local-infile=OFF
+            --secure-file-priv=NULL --skip-log-bin --innodb-buffer-pool-size=32M
+            --performance-schema=OFF --max-connections=6 --log-error-verbosity=1)
+          mysqld "${flags[@]}" --initialize-insecure
+          exec mysqld "${flags[@]}"
+      readinessProbe:
+        exec:
+          command: ["mysqladmin", "--no-defaults", "--socket=/tmp/mysql.sock", "-uroot", "ping"]
+        periodSeconds: 2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 160Mi
+          ephemeral-storage: 256Mi
+        limits:
+          cpu: 500m
+          memory: 320Mi
+          ephemeral-storage: 768Mi
+      volumeMounts:
+        - name: mysql-temporary
+          mountPath: /tmp
+        - name: identity-check
+          mountPath: /check
+  volumes:
+    - name: mysql-temporary
+      emptyDir:
+        sizeLimit: 768Mi
+    - name: identity-check
+      emptyDir:
+        medium: Memory
+        sizeLimit: 2Mi

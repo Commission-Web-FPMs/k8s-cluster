@@ -5,3 +5,4 @@
 - [État vérifié](handover/current-state.md), [prochaines actions](handover/next-actions.md), [problèmes connus](handover/known-issues.md), [reprise](handover/resume-prompt.md)
 
 - [Dépôts et chaîne de livraison](repositories.md)
+- [Sauvegardes, restaurations et identités](backup-restore.md), [Carte Fédé](applications/carte-fede.md)

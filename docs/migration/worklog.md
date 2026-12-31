@@ -50,3 +50,20 @@
   les deux dossiers applicatifs correspondent aux champs encryptedData des
   SealedSecrets, contrôlés par kubeseal. Pas d'alerte dans le code des apps.
 - Autorisation explicite reçue pour publier les SealedSecrets de recette CAP et Actif.
+
+## 2026-12-31 21:27 — Restauration et stockage des validations
+
+- [Rapport complet](../backup-restore.md) et [constats Carte Fédé](../applications/carte-fede.md).
+  Tests isolés des six bases terminés. Le rapport chiffré a fait l'objet
+  d'une relecture. Aucune fusion. Les sources continuent de recevoir du trafic.
+- 3bb12d0 publié. Une demande de rafraîchissement Argo CD a lancé la
+  comparaison. Les PVC WaitForFirstConsumer attendaient les pods d'une vague
+  ultérieure. Quatre Jobs temporaires initial-storage-check sans réseau ont
+  monté les quatre volumes en lecture seule. Les quatre sont passés et les
+  volumes sont liés. Ajout du contrôle Sync de vague 0 pour les reconstructions.
+  Aucun accès aux volumes des VM. Les quatre PV sont sur le même nœud.
+  Ils ne constituent pas une architecture de production redondante.
+- Première réconciliation du rôle CAP MAIN en erreur en attendant le droit
+  CNPG de lire son Secret. La règle est apparue automatiquement. Vérifier
+  l'application du rôle et de la base avant toute connexion applicative.
+- À 21 h 27, les deux bases CAP et leurs rôles sont Applied=true, sans modification de privilège manuelle.
