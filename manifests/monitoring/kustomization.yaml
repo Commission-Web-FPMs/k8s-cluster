@@ -5,8 +5,6 @@ kind: Kustomization
 # Cette application ne peut écrire que dans le namespace monitoring.
 resources:
   - credentials/monitoring.sealed.yaml
-  - exporters/
-  - node-exporter/
-  - prometheus/
   - dashboards/
-  - grafana/
+  # Premier amorçage pendant INCIDENT-0011. Activer ensuite les collecteurs,
+  # Prometheus et Grafana par étapes après contrôle des nœuds.

@@ -44,3 +44,14 @@ fournisseur OIDC et la collecte une fois les services stabilisés.
 `commission-preview-oidc`. Le serveur et le worker Authentik répondent de
 nouveau. La version `dc4ffdb` de la supervision est publiée. Vérifier le
 nouveau placement du Job de recette, ses résultats et l’opération suivante.
+
+## Disponibilité à 22 h 53 UTC
+
+L’[incident de disponibilité](../incidents/INCIDENT-0011-noeuds.md) continue.
+Deux nœuds ont simultanément perdu leur condition Ready. Le premier
+contrôleur ne répond plus dans le délai. La lecture sur le troisième
+contrôleur, avec le même contexte et validation TLS, confirme que les deux
+Applications de supervision n’ont pas encore été créées. L’amorçage GitOps
+est limité aux configurations, aux tableaux et aux SealedSecrets pendant
+la reprise. Vérifier les baux, les services, le SSO et le primaire avant
+d’activer successivement le Job OIDC, les collecteurs et Grafana.

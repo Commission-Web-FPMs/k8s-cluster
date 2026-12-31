@@ -290,3 +290,15 @@
   diffèrent. Aucune modification du fournisseur, des clients, des groupes,
   des permissions ou des données. Simulation de création du Job avec nom
   temporaire acceptée par le serveur. Aucune suppression manuelle.
+
+## 2026-12-31 22:53 — Limitation du premier démarrage de la supervision
+
+- À 22 h 51 UTC, les trois VM présentent entre 59 et 72 % de blocage
+  complet d’E/S sur une minute. Les délais de l’API du premier contrôleur
+  sont dépassés. Deux conditions Ready sont Unknown à 22 h 53. L’API du
+  troisième contrôleur répond. L’opération racine réessaie la génération
+  des manifests. Les deux Applications de supervision sont encore absentes.
+- Amorçage en Git limité aux deux enveloppes chiffrées, aux deux ConfigMaps
+  et à la politique réseau du Job. Aucune création de pod ou de volume
+  de supervision à ce stade. Réactiver les charges par paliers une fois
+  les nœuds stabilisés. Les ressources déjà en service restent inchangées.
