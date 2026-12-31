@@ -33,6 +33,10 @@ spec:
             namespaces:
               - carte-fede-main
               - carte-fede-dev
+              - site-cap-dev
+              - site-cap-main
+              - site-actif-dev
+              - site-actif-main
             allowCrossNamespace: false
             allowExternalNameServices: false
 

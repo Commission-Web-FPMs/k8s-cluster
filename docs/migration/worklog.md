@@ -96,3 +96,23 @@
   images effectives, les restrictions de recette, les sondes et la connexion.
 - Nouveau lot graphique Actif e036c78 sur develop. Le premier push n'a
   pas produit de lancement visible, démarrage du workflow par dispatch.
+
+## 2026-12-31 21:35 — Routes CAP et Actif
+
+- GitOps 0ed9fe5. Quatre applications synchronisées et saines, dix pods
+  prêts. Les routes indiquent Accepted et ResolvedRefs. Les quatre entrées
+  HTTPS renvoient néanmoins 500, y compris les sondes applicatives publiques.
+- Les journaux Traefik indiquent le refus de charger les filtres ExtensionRef
+  dans les quatre nouveaux namespaces. Seuls ceux de Carte Fédé figurent
+  dans la liste du fournisseur kubernetesCRD. Accord explicite reçu pour
+  ajouter uniquement les quatre namespaces de validation. Les contrôles
+  d'origine et d'accès MAIN restent en place, le proxy TLS est inchangé.
+- Kustomize et simulation serveur de l'Application Traefik réussis. Diff
+  de configuration limité aux quatre noms. Le DaemonSet part de trois
+  instances prêtes, remplacement progressif avec maxUnavailable à zéro.
+  Vérifier la réconciliation, l'accès anonyme, l'accès de recette et les
+  services historiques après déploiement.
+- CAP b4a070c sur develop. Les vues de commande et d'administration, le
+  catalogue et la navigation ont été revus sur quatre largeurs. Le patch
+  brut ne s'appliquait pas à la version nettoyée. Les deux exports ont été
+  normalisés, puis comparés avant publication. Contrôle Gitleaks vierge.
