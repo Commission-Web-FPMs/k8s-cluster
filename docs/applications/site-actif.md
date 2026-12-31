@@ -100,10 +100,14 @@ Vérifier [l’état de reprise](../handover/current-state.md), [le journal de m
 | Réseau | [Isolation par défaut](../../manifests/projects/validation/base/isolation.yaml). Seul Traefik accède aux deux Services HTTP. Le backend peut joindre MySQL dans son namespace, le DNS sur 53 TCP/UDP et les destinations HTTPS prévues pour Authentik sur 443. Prévoir des règles ciblées pour tout autre service externe. |
 
 Le [stockage local](../../manifests/projects/validation/local.yaml) attend le
-premier consommateur. Le Job `validate-storage` vérifie la lecture du répertoire.
+premier consommateur. Le Job `bind-mysql-v1` vérifie la lecture du répertoire.
 La classe `comweb-validation-local` conserve le volume après libération.
 Le [quota initial](../../manifests/projects/validation/base/quota.yaml)
-limite chaque namespace à un PVC. Vérifier la capacité avant de monter une
+limite le namespace à un PVC. La [surcharge DEV](../../manifests/projects/site-actif/dev/kustomization.yaml)
+autorise deux PVC de 2 Gio. Le premier, `mysql`, reste lié avec ses données.
+Le Job `bind-mysql-b-v1` prépare le volume actif `mysql-b` sur un autre
+nœud. [Restauration et contrôles](../incidents/INCIDENT-0011-noeuds.md).
+MAIN conserve le volume `mysql`. Vérifier la capacité avant de monter une
 nouvelle copie. Ni réplication MySQL ni journal binaire sur cette instance.
 
 ### Postes, Firebase et alertes
@@ -277,7 +281,7 @@ curl -fsS https://actif-dev.web.magellan.fpms.ac.be/api/pcs |
 | --- | --- |
 | Argo CD en échec | Attendre `Synced` et `Healthy`. Comparer les deux révisions à Git, les digests aux builds et la destination au projet. Un digest absent, un mauvais namespace ou un hôte inattendu font échouer le rendu Helm. Corriger la source concernée puis revérifier. |
 | `CrashLoopBackOff` ou `503` | Contrôler le conteneur en erreur et les redémarrages. Si `check-schema` échoue, vérifier le mode attendu pour la base. `/api/health` teste le processus, `/api/ready` lit le schéma et le marqueur en démonstration. `/api/pcs` peut répondre 200 avec `degraded=true` lors d’une panne SQL. |
-| PVC en attente ou nœud perdu | Vérifier `kubectl --context comweb-k8s-dev get nodes,pv`, le nœud du volume, le quota et `validate-storage`. Le PVC doit être `Bound`. Un volume local ne suit pas le pod sur un autre nœud. Isoler l’ancien écrivain, conserver son volume et restaurer sur un autre volume contrôlé si nécessaire. |
+| PVC en attente ou nœud perdu | Vérifier `kubectl --context comweb-k8s-dev get nodes,pv`, le nœud du volume, le quota et `bind-mysql-v1`. Le PVC doit être `Bound`. Un volume local ne suit pas le pod sur un autre nœud. Isoler l’ancien écrivain, conserver son volume et restaurer sur un autre volume contrôlé si nécessaire. |
 | DNS, TLS, 403 ou 502 | Comparer la résolution au proxy attendu, vérifier le certificat sans désactiver TLS, puis `Accepted=True`, `ResolvedRefs=True` et les endpoints prêts. Vérifier `proxy-only` et la protection MAIN avant de changer une règle. |
 | Accès refusé | Sur DEV, attendre 200 sur `/`, `/api/health` et `/api/ready`, 401 sans session sur `/api/me` et les statistiques. Vérifier l’issuer exact, le callback, le groupe de recette puis le rattachement et le rôle local. `error=authentication` signale un échec OIDC et `error=access` une absence de lien confirmé. |
 | États figés ou alertes doubles | Contrôler la date de capture, les horloges, la fraîcheur des signaux et le nombre de collecteurs. Vérifier séparément l’accès Firebase et l’envoi SMTP seulement en exploitation. En cas de doublons, suspendre les nouveaux envois et réconcilier avant reprise. |

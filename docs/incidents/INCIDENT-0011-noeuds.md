@@ -23,6 +23,10 @@ celle d'origine.
 | 22 h 36 et 22 h 41 | Le nœud de stockage repasse indisponible. Le job OIDC lancé avant la nouvelle préférence de placement expire sur ce nœud. |
 | 22 h 42 à 22 h 44 | Sauvegarde logique chiffrée des deux MySQL de recette et relecture hors cluster. Deuxième interruption temporaire de DEV à 22 h 42 min 59 et de MAIN à 22 h 43 min 46. Les pods se terminent sans retrait de PVC. |
 | 22 h 45 | Trois nœuds prêts, trois instances CNPG prêtes, quatre vérifications de volume terminées. L'API du SSO renvoie encore 503. |
+| 22 h 47 à 22 h 49 | Le nœud du primaire perd à nouveau son bail. L'API interne renvoie des erreurs TLS, le serveur de dépôts ne répond plus au contrôleur. Le nouveau PVC Actif DEV est lié et accessible sur un nœud distinct. |
+| 22 h 50 à 22 h 54 | Le premier téléchargement de l'image MySQL sur le nouveau nœud prend 76 secondes. Deux baux expirent pendant cette période. Le client Kubernetes utilise un autre serveur d'API du même cluster avec vérification TLS et contrôle de l'UID du namespace système. |
+| 22 h 55 | Le nouveau serveur Authentik répond 200, les six fichiers du thème correspondent aux originaux sur le serveur et le worker. Le serveur précédent est en cours de retrait. Les sondes des autres applications restent à contrôler. |
+| 22 h 56 | La réexportation SQL d'Actif DEV sur le nouveau volume est identique à l'octet près à la sauvegarde, à deux reprises. La connexion de contrôle s'interrompt à l'arrêt du serveur temporaire. Le conteneur sort avec le code 0 et le Job est terminé avec succès. |
 
 ## Investigation et hypothèses
 
@@ -69,6 +73,18 @@ la demande de stockage. La simulation de cette demande avant modification
 effective du quota est refusée par le serveur. Conserver le premier PVC
 et son contenu, vérifier la restauration et les accès avant de pointer
 le déploiement vers le nouveau volume.
+
+Le lot `42edb11` déclare le quota DEV, `mysql-b` et son premier montage.
+Pendant le blocage de la synchronisation, ces trois objets seuls ont été
+appliqués par anticipation depuis le rendu Git. Les sept demandes de
+simulation côté serveur sont acceptées après mise en place du quota.
+Le Job temporaire `restore-dev-mysql-b-v1` a contrôlé le volume vierge
+avant de lancer la même version de MySQL, sans Service, sans réseau TCP,
+sans jeton Kubernetes ni connexion de l'application. L'import utilise le
+compte applicatif sur une base vide. L'export ordonné sans date vérifie
+les huit tables, le marqueur de validation et le lien de test. L'arrêt
+propre a précédé le changement de cible du déploiement DEV. L'ancien
+volume reste lié. Le changement de cible n'affecte pas MAIN.
 
 Avec le [contexte de lecture](README.md#contrôles-communs), comparer les
 horloges des baux et l'état de distribution des requêtes.

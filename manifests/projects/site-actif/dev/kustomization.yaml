@@ -22,3 +22,18 @@ patches:
         hard:
           persistentvolumeclaims: "2"
           requests.storage: 4Gi
+  - target:
+      kind: Deployment
+      name: mysql
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: mysql
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: data
+                persistentVolumeClaim:
+                  claimName: mysql-b
