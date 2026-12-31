@@ -6,3 +6,19 @@ resources:
 - ../base
 - backend.sealed.yaml
 - mysql.sealed.yaml
+- mysql-b.yaml
+patches:
+  - target:
+      kind: ResourceQuota
+      name: validation
+    patch: |-
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: validation
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        hard:
+          persistentvolumeclaims: "2"
+          requests.storage: 4Gi

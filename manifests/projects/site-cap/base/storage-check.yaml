@@ -1,14 +1,13 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: validate-storage
+  name: bind-uploads-v1
   annotations:
-    argocd.argoproj.io/hook: Sync
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    # One consumer per claim. Do not start a new pod on every root sync.
     argocd.argoproj.io/sync-wave: "0"
 spec:
   backoffLimit: 1
-  activeDeadlineSeconds: 240
+  activeDeadlineSeconds: 900
   template:
     spec:
       automountServiceAccountToken: false

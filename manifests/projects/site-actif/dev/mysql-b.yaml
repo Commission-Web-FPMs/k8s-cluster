@@ -1,0 +1,50 @@
+# Keep the first, populated mysql PVC bound. This second volume is restored
+# separately, without a Service, before the Deployment is pointed at it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-b
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: comweb-validation-local
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bind-mysql-b-v1
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/hostname: k8s-dev-vm0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: check
+          image: busybox:1.38.0
+          command: ["sh", "-ec", "test -d /volume && test -r /volume"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 5m, memory: 4Mi}
+            limits: {cpu: 50m, memory: 16Mi}
+          volumeMounts:
+            - {name: volume, mountPath: /volume, readOnly: true}
+      volumes:
+        - name: volume
+          persistentVolumeClaim: {claimName: mysql-b, readOnly: true}

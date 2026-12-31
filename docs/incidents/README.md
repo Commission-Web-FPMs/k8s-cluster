@@ -16,6 +16,7 @@ Les constats ci-dessous datent du **31 décembre 2026**. Les heures sont en UTC.
 | [0008 · Un prix vide risque d’apparaître comme gratuit sur CAP](INCIDENT-0008-prix-cap.md) | Affichage vérifié en DEV, tarif à confirmer | Vérifier la livraison MAIN et garder l’article hors commande jusqu’à confirmation du montant. |
 | [0009 · Actif diffère de la VM après restauration](INCIDENT-0009-actif-delta.md) | Copie de 21 h 09 vérifiée, source toujours active | Refaire la capture sous gel avant la bascule. |
 | [0010 · Contrôleur de secrets introuvable et alertes du scanner](INCIDENT-0010-secrets.md) | Contrôleur identifié, douze alertes analysées | Cibler le Service et le namespace corrects puis vérifier chaque nouveau lot. |
+| [0011 · Nœuds intermittents et indisponibilité du SSO](INCIDENT-0011-noeuds.md) | Reprise à vérifier | Contrôler les baux, les endpoints, la réplication et les réponses réelles avant une nouvelle livraison. |
 
 ## Contrôles communs
 

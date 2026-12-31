@@ -1,0 +1,24 @@
+# Operator material is kept outside this working tree.
+backups/
+dumps/
+*.age
+*.age.*
+*.agekey
+*.bak
+*.backup
+*.dump
+*.pgdump
+*.sql.gz
+*.sql.zst
+*.tar
+*.tar.*
+*.tgz
+*.sqlite*
+*.xlsx
+*.pem
+*.p12
+*.key
+.env
+.env.*
+!.env.example
+__pycache__/
