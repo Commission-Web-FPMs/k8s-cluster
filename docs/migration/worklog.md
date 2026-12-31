@@ -15,3 +15,13 @@
 - Sauvegardes logiques de CAP et Actif et archives des fichiers des deux VM,
   chiffrées hors Git. Contrôle du déchiffrement en flux. Poursuivre les
   restaurations isolées et le rapprochement des sources.
+
+## 2026-12-31 21:13 — Livraison de Site Fédé DEV
+
+- Le lot documentaire c25c51e est publié sur main. Le dépôt de déploiement
+  de la vitrine a exactement deux branches, main et develop. Limitation du
+  générateur à ces deux branches afin de ne pas publier de branches de travail.
+- Code 312d44e, workflow 53038692215, chart d4b7508. Les deux applications
+  sont synchronisées et saines. [Résultats et écarts de contenu](../applications/site-fede.md).
+- Les 47 URL contrôlées sur DEV répondent. La branche main et le domaine
+  historique restent inchangés. Vérifier la réconciliation du filtre Argo CD.

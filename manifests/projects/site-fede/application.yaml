@@ -21,6 +21,7 @@ spec:
           # Le SCM generator travaille au niveau de l'organisation,
           # donc on restreint au repo voulu.
           - repositoryMatch: '^site-fede-deployment$'
+            branchMatch: '^(main|develop)$'
 
         requeueAfterSeconds: 60
         
