@@ -11,7 +11,9 @@ trap 'compose down' EXIT
 compose up --wait --wait-timeout 480 -d
 for attempt in {1..60}; do
   if compose exec -T database psql -U authentik -tAc \
-      "SELECT 1 FROM authentik_brands_brand b, authentik_flows_flow WHERE b.\"default\" AND slug = 'default-authentication-flow'" | grep -q 1; then
+      "SELECT 1 FROM authentik_brands_brand b, authentik_flows_flow f
+       WHERE b.\"default\" AND f.slug = 'default-authentication-flow'
+       AND (SELECT count(*) FROM authentik_flows_flowstagebinding s WHERE s.target_id = f.flow_uuid) = 4" | grep -q 1; then
     break
   fi
   test "$attempt" -lt 60 || { echo "Missing initial flow"; exit 1; }
@@ -32,10 +34,15 @@ assert scope["Brand"].objects.get(default=True).attributes["settings"]["locale"]
 verify_theme
 compose exec -T server ak shell -c '
 from pathlib import Path
+from authentik.brands.models import Brand
+from authentik.flows.models import Flow
+assert Flow.objects.get(slug="default-authentication-flow").title == "Se connecter", "Login title drift"
+assert Brand.objects.get(default=True).attributes["settings"]["locale"] == "fr"
 scope = {}
 script = Path("/tests/brand.py").read_text().replace("RESTORE_DEFAULTS = False", "RESTORE_DEFAULTS = True")
 exec(compile(script, "/tests/brand.py", "exec"), scope)
 scope["reconcile"](restore=True)
 assert scope["Flow"].objects.get(slug="default-authentication-flow").title == scope["ORIGINAL_TITLE"]
+assert "locale" not in scope["Brand"].objects.get(default=True).attributes.get("settings", {})
 '
 verify_theme --defaults
