@@ -1,13 +1,20 @@
-# Suivi de migration
+# Avancement au 31 décembre 2026 à 22 h 00 UTC
 
-Chaque statut qualifie le travail de la ligne. Le détail des domaines et des
-versions est dans [l'état vérifié](../handover/current-state.md).
+Chaque statut qualifie le travail de la colonne. Un MAIN déployé peut
+rester différent de la production. [URL et vérifications](../environments.md).
 
-| Application | Code / chart sous Commission-Web-FPMs | DEV | MAIN | Identité et données | Validation restante |
-|---|---|---|---|---|---|
-| Carte Fédé | carte-fede / carte-fede-deployment | DEPLOYED | DEPLOYED | OIDC DEV, données MAIN en place | Rapprochement, restauration, autorisation MAIN |
-| Site Fédé | site-fede / site-fede-deployment | DEPLOYED | DEPLOYED | Vitrine statique | [Réconcilier le contenu Vercel](../applications/site-fede.md) |
-| Site CAP | site-cap / site-cap-deployment | IN_PROGRESS | TODO | VM conservée | Intégration, restauration, tests de réservation |
-| Site Actif | site-actif / site-actif-deployment | IN_PROGRESS | TODO | VM conservée | Intégration, restauration, tests métier |
+| Application | DEV | MAIN | Données et authentification | Prochaine décision |
+| --- | --- | --- | --- | --- |
+| [Carte Fédé](../applications/carte-fede.md) | DEPLOYED | DEPLOYED | OIDC en DEV, base active MAIN conservée et restauration VALIDATED | Identités et configuration SSO de production BLOCKED |
+| [Site Fédé](../applications/site-fede.md) | DEPLOYED | DEPLOYED | 32 pages par hôte, 9 PDF, pas de comptes | Éléments exclus sur décision humaine, Vercel et bascule BLOCKED |
+| [CAP](../applications/site-cap.md) | DEPLOYED | DEPLOYED | Catalogue public DEV, copie de 272 profils MAIN, SSO DEV VALIDATED | Prix d’un article, raccordements et reprise des commandes BLOCKED |
+| [Actif](../applications/site-actif.md) | DEPLOYED | DEPLOYED | 9 postes en direct, copie de 21 comptes MAIN, SSO DEV VALIDATED | Raccordements, collecte et reprise des écritures BLOCKED |
 
-[Sources assainies et images publiées](../repositories.md). Les VM historiques restent en service.
+Les [historiques privés](../repositories.md), les [restaurations](../backup-restore.md)
+et les [imports](rehearsal.md) ont été contrôlés. Les domaines historiques
+restent en service. Les builds principaux de CAP et Actif ont nécessité
+workflow_dispatch. Les empreintes sont ensuite promues par CI et Argo CD.
+Le déclenchement automatique sur push reste IN_PROGRESS.
+La livraison du thème est IN_PROGRESS jusqu'à vérification dans Authentik.
+Voir le [journal](worklog.md), les [incidents](../incidents/README.md)
+et les [prochaines actions](../handover/next-actions.md).

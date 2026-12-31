@@ -2,6 +2,19 @@
 
 # Migration, adaptation et standardisation de l'écosystème applicatif de la Commission Web FPMs sur Kubernetes
 
+## Compléments du 31 décembre 2026
+
+- Préserver les données antérieures et conserver des sauvegardes. Livrer
+  progressivement les versions publiques assainies de CAP et Actif et leurs
+  images. Conserver les anciens historiques de manière privée.
+- Le mandat inclut le thème [Authentik de la Commission](https://github.com/Commission-Web-FPMs/authentik-theme),
+  l’amélioration des interfaces mobiles et le contrôle de confidentialité.
+- Présenter les vrais contenus publics en DEV. Utiliser les copies restaurées
+  dans les MAIN protégés, sans transfert du trafic ni des écritures courantes.
+- La republication des nouveaux documents et médias de la vitrine est limitée
+  par la [décision explicite sur les éléments exclus](../applications/site-fede.md).
+  Ces précisions complètent le texte initial conservé ci-dessous.
+
 ## 1. Mission générale
 
 Agis en tant qu'ingénieur DevOps, administrateur système, architecte logiciel et développeur full-stack pour la Commission Web de la Faculté Polytechnique de Mons.

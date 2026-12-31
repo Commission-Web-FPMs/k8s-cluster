@@ -190,3 +190,44 @@
   local, avec mot de passe scellé, permet la rétrogradation. Tous les accès
   humains passent par les groupes Authentik. Vérifier la réconciliation,
   les collectes, les mesures et la route en ligne avant conclusion.
+
+## 2026-12-31 22:00 — Recettes sur données réelles et SSO
+
+- Base de revue CAP 6e2e5ce, propriétaire sans connexion. Une exécution à
+  blanc a validé les totaux et la sélection de fichiers. Restauration dans
+  la base vide, contrôle des cinq tables d'origine, ajout des deux tables
+  applicatives et import des documents. 272 comptes, 421 commandes,
+  2 206 lignes, 279 fichiers, zéro relation orpheline, zéro lien humain.
+  Le processus de l'image finale lit les bons totaux, le montage est en
+  lecture seule et l'application refuse la commande de contrôle avec 403.
+- [CAP](../applications/site-cap.md) f19c0ba, chart DEV 385a281 et MAIN 8bbd200,
+  Actions 53043760461 et 53044400730. Les 14 tests SQLite et la CI
+  PostgreSQL ont réussi. Les 25 pages Astro ont été construites. Les cinq
+  documents initiaux du DEV sont séparés de la copie MAIN. Le DEV a reçu
+  anonymement 203 articles et 14 catégories publics, sans les profils. Les
+  images diffusées en DEV ont été reconstruites sans métadonnées privées.
+  Le second passage de l'import public n'a changé aucun article. L'article
+  dont le tarif est vide porte « Prix à confirmer » dans le navigateur.
+- [Actif](../applications/site-actif.md) 0e2d41b, chart DEV 670ba45 et MAIN
+  03a203e, Actions 53042949487 et 53043492129. Les 12 tests sont passés.
+  L'import séparé a conservé les 8 934 lignes de six tables, y compris les
+  21 comptes. Les 7 tables ont passé CHECK TABLE. Le compte du chargeur
+  de la copie est verrouillé et sans droit. Le processus du déploiement
+  confirme la base de revue, le mode de lecture et les 9 postes.
+- [Contrôles communs](../environments.md) en HTTPS réussis sur les quatre
+  hôtes, en anonyme et avec accès de recette MAIN. Le contrôle intégral
+  inclut les 203 URLs d'images par environnement CAP. La collecte VM
+  reste la source des états publics. Le relais d'Actif filtre les champs
+  et masque les utilisateurs. Les neuf postes sont visibles dans Codex.
+- Le passage initial au clavier sur l'identification Authentik puis un délai
+  de navigation trop court n'ont pas établi une session vérifiable. Nouveau
+  test avec le bouton natif, compte synthétique autorisé en DEV et contrôle
+  du retour à la première réponse. Connexion unique Actif puis CAP,
+  profils 200, administration 403, fermeture 200 et profil 401 sur les deux.
+  Aucun accès humain ni écriture métier de production. Les cookies de
+  session applicatifs respectent les attributs attendus.
+- Les huit applications sont synchronisées et saines. L'opération root
+  démarrée sur 4a5a8a3 a rencontré des délais de négociation TLS avec l'API
+  Kubernetes interne. Nouvelle tentative automatique, les contrôles de
+  stockage réussissent. Pas de suppression manuelle de hook ou de finalizer.
+  La configuration dbbaa8d reste à vérifier après cette opération.

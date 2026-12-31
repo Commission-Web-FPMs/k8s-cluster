@@ -1,35 +1,31 @@
-# État vérifié le 31 décembre 2026 à 21 h 25 UTC
+# État vérifié le 31 décembre 2026 à 21 h 59 UTC
 
-Trois nœuds k0s v1.36.4+k0s prêts. Trois instances PostgreSQL CNPG prêtes.
-Argo CD 10.8.0, application root synchronisée sur c38748a.
-Authentik 2026.8.2 synchronisé. Les révisions ci-dessous sont celles observées
-pendant l'inventaire. Contrôler à nouveau avant toute intervention.
+Trois nœuds k0s v1.36.4+k0s et trois instances CNPG prêts. Argo CD 10.8.0,
+Authentik 2026.8.2. Les huit applications étaient synchronisées et saines
+à 21 h 59. L'application root réessayait une révision antérieure après un
+délai TLS sur l'API interne. Contrôler sa révision réellement appliquée
+avant d'annoncer le thème Authentik. [Accès et preuves](../environments.md).
 
-| Application | Chart ou source | Image ou base | État observé |
+| Application | Code actif | Chart actif | Situation |
 |---|---|---|---|
-| Carte Fédé MAIN | 16f5ca85 | 585a287e | HTTPS 200 sur carte.fede.fpms.ac.be, PostgreSQL 18 |
-| Carte Fédé DEV | 00fcae45 | b1ecff56 | HTTPS 200 sur carte-dev.fede.fpms.ac.be |
-| Site Fédé MAIN | b56f2729 | cb909848 | HTTPS 200 sur fede-main.web.magellan.fpms.ac.be |
-| Site Fédé DEV | d4b7508 | 312d44e | 47 URL vérifiées en HTTPS sur fede-develop.web.magellan.fpms.ac.be |
-| Site CAP | f5b8fec + écarts locaux | PostgreSQL 15, JSON et fichiers | Compose sur VM |
-| Site Actif | 7d4888f + écarts locaux | MySQL 8 | Compose sur VM |
+| Carte Fédé MAIN | 585a287e | 16f5ca85 | Domaine historique sur Kubernetes, base active PostgreSQL 18 |
+| Carte Fédé DEV | b1ecff56 | 00fcae45 | SSO de développement isolé |
+| Site Fédé MAIN | 93d267d | d68e365 | 32 pages sur le domaine temporaire, Vercel conservé |
+| Site Fédé DEV | 5302444 | b356853 | 32 pages vérifiées, 9 PDF, alias et responsive |
+| CAP MAIN | f19c0ba | 8bbd200 | Copie PostgreSQL + volume, protégés en lecture seule |
+| CAP DEV | f19c0ba | 385a281 | 203 articles et 14 catégories publics, SSO membre validé |
+| Actif MAIN | 0e2d41b | 03a203e | Copie MySQL protégée, disponibilité des postes en direct |
+| Actif DEV | 0e2d41b | 670ba45 | 9 postes sans noms, SSO membre validé |
 
-Les identités de production restent en place. Aucun rapprochement appliqué.
-Les bases historiques des quatre services avec état (Carte Fédé, CAP,
-Actif et Authentik) ont été restaurées dans des laboratoires éphémères.
-Les contenus CAP et Actif ont aussi été comparés sur fichiers. Les données
-Actif évoluent sur la VM, prévoir une nouvelle capture pour la bascule.
-Les quatre builds des nouveaux sites sont réussis. [Versions et dépôts](../repositories.md).
-La présence d'une image ne démontre pas son déploiement.
-
-## Préparation CAP et Actif à 21 h 30 UTC
-
-Les namespaces site-cap-dev, site-cap-main, site-actif-dev et site-actif-main
-ont chacun un stockage lié, des limites, une isolation réseau et un client
-confidentiel distinct. Les quatre clients ont une découverte OIDC HTTPS
-vérifiée. Les installations temporaires n'utilisent aucune base des VM.
-L'état de leurs services publics doit être contrôlé après synchronisation
-de l'ApplicationSet commission-validation.
+CAP et Actif utilisent chacun deux clients OIDC, deux namespaces, des secrets
+et des volumes distincts. Les quatre volumes sont sur un seul nœud. Les
+versions sont épinglées par digest dans les branches images. Le [journal](../migration/worklog.md)
+donne les tests de restauration et les déclenchements manuels des CI.
+Aucun domaine n'a basculé, aucune identité réelle n'a été rapprochée.
+Les VM CAP et Actif restent les seules sources pour les écritures.
+Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
+sans synchronisation finale. Les sources et [archives](../backup-restore.md)
+ont été conservées.
 
 ## Supervision à 21 h 48 UTC
 
