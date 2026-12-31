@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: commission-validation
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          - {site: cap, stage: dev, branch: develop}
+          - {site: actif, stage: dev, branch: develop}
+          - {site: cap, stage: main, branch: main}
+          - {site: actif, stage: main, branch: main}
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: 'site-{{ .site }}-{{ .stage }}'
+    spec:
+      project: 'site-{{ .site }}-{{ .stage }}'
+      sources:
+        - repoURL: 'https://github.com/Commission-Web-FPMs/site-{{ .site }}-deployment.git'
+          targetRevision: '{{ .branch }}'
+          path: .
+          helm:
+            valueFiles: ['$images/image.yaml']
+            parameters:
+              - name: hostname
+                value: '{{ .site }}-{{ .stage }}.web.magellan.fpms.ac.be'
+        - repoURL: 'https://github.com/Commission-Web-FPMs/site-{{ .site }}.git'
+          targetRevision: 'images-{{ .branch }}'
+          ref: images
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'site-{{ .site }}-{{ .stage }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions: [FailOnSharedResource=true]
+        retry:
+          limit: 3
+          backoff: {duration: 15s, factor: 2, maxDuration: 2m}

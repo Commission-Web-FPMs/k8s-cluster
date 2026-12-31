@@ -1,0 +1,71 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: site-cap-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/site-cap-deployment.git
+    - https://github.com/Commission-Web-FPMs/site-cap.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: site-cap-dev
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: site-cap-main
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/site-cap-deployment.git
+    - https://github.com/Commission-Web-FPMs/site-cap.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: site-cap-main
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: site-actif-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/site-actif-deployment.git
+    - https://github.com/Commission-Web-FPMs/site-actif.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: site-actif-dev
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: site-actif-main
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Commission-Web-FPMs/site-actif-deployment.git
+    - https://github.com/Commission-Web-FPMs/site-actif.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: site-actif-main
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute}

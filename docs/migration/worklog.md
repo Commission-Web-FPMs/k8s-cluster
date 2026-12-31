@@ -81,3 +81,18 @@
   transmis aux applications. Validation du rendu des quatre clients et
   admission des Jobs par le serveur en simulation. Vérifier la réconciliation
   et la découverte OIDC avant les essais de connexion.
+
+## 2026-12-31 21:30 — Première livraison des quatre recettes
+
+- 3c24091. Les quatre clients confidentiels sont provisionnés, uniquement
+  authorization_code. Les quatre documents de découverte HTTPS donnent les
+  issuers attendus et les callbacks sont stricts. Les liaisons de groupes
+  sont en place. Aucun rôle métier accordé automatiquement.
+- Les droits CONNECT des rôles CAP sont désormais mutuellement exclusifs
+  entre DEV et MAIN. Les deux bases MySQL ont un seul pod prêt chacune.
+- Validation serveur des quatre AppProjects et de l'ApplicationSet. Les
+  quatre rendus Helm, avec les fichiers image.yaml issus de la CI, ont passé
+  la simulation serveur dans leur namespace. Déployer puis contrôler les
+  images effectives, les restrictions de recette, les sondes et la connexion.
+- Nouveau lot graphique Actif e036c78 sur develop. Le premier push n'a
+  pas produit de lancement visible, démarrage du workflow par dispatch.

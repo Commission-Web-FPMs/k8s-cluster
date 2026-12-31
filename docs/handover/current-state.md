@@ -21,3 +21,12 @@ Les contenus CAP et Actif ont aussi été comparés sur fichiers. Les données
 Actif évoluent sur la VM, prévoir une nouvelle capture pour la bascule.
 Les quatre builds des nouveaux sites sont réussis. [Versions et dépôts](../repositories.md).
 La présence d'une image ne démontre pas son déploiement.
+
+## Préparation CAP et Actif à 21 h 30 UTC
+
+Les namespaces site-cap-dev, site-cap-main, site-actif-dev et site-actif-main
+ont chacun un stockage lié, des limites, une isolation réseau et un client
+confidentiel distinct. Les quatre clients ont une découverte OIDC HTTPS
+vérifiée. Les installations temporaires n'utilisent aucune base des VM.
+L'état de leurs services publics doit être contrôlé après synchronisation
+de l'ApplicationSet commission-validation.
