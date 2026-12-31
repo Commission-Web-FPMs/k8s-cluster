@@ -8,3 +8,4 @@ resources:
 - dev-db.yaml
 - main-db.sealed.yaml
 - main-db.yaml
+- archive-db.yaml

@@ -6,3 +6,4 @@
 
 - [Dépôts et chaîne de livraison](repositories.md)
 - [Sauvegardes, restaurations et identités](backup-restore.md), [Carte Fédé](applications/carte-fede.md)
+- [Imports applicatifs sur copies isolées](migration/rehearsal.md), [Site Fédé](applications/site-fede.md)

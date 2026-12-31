@@ -116,3 +116,23 @@
   catalogue et la navigation ont été revus sur quatre largeurs. Le patch
   brut ne s'appliquait pas à la version nettoyée. Les deux exports ont été
   normalisés, puis comparés avant publication. Contrôle Gitleaks vierge.
+
+## 2026-12-31 21:38 — Validation des accès et import des données
+
+- f8294d1 et Traefik synchronisés, trois instances mises à jour et prêtes.
+  Les quatre sites et les sondes répondent 200 avec les accès prévus.
+  La protection MAIN refuse l'accueil et l'API en anonyme (401). Les
+  endpoints de connexion redirigent vers les quatre clients attendus,
+  par HTTPS avec PKCE S256. Un démarrage de flux ne valide pas sa conclusion.
+- [Répétition des imports](rehearsal.md) réussie. CAP et Actif reçoivent
+  les données historiques sur copies distinctes. Les premiers déploiements
+  synthétiques n'étaient destinés qu'aux vérifications techniques.
+- À la demande de la Commission, préparer les deux MAIN avec les archives
+  réelles sous accès restreint et sans écritures métier. Les DEV publics
+  doivent uniquement recevoir le catalogue public et les disponibilités des
+  postes, sans identités ni historique. Les sources continuent de fonctionner.
+- Préparation d'une base CAP supplémentaire, propriétaire sans connexion,
+  conservation sur suppression de la ressource. Kustomize et simulation
+  serveur des deux objets CNPG réussis. L'import et la vérification des
+  droits sont des étapes distinctes. Aucun écrasement de la base initiale.
+- CAP b4a070c, workflow 53042232966 déclenché manuellement et réussi.
