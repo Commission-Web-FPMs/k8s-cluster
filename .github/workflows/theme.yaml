@@ -4,6 +4,7 @@ on:
     paths:
       - manifests/authentik/theme/**
       - manifests/authentik/login/**
+      - manifests/authentik/kustomization.yaml
       - manifests/authentik/provisioning-job.yaml
       - scripts/authentik-theme/**
       - .github/workflows/theme.yaml

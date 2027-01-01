@@ -16,6 +16,10 @@ resources:
   - provisioning-job.yaml
 
 configMapGenerator:
+  - name: authentik-fpms-login
+    namespace: authentik
+    files:
+      - reconcile.py=login/reconcile.py
   - name: authentik-scrypt-settings
     namespace: authentik
     files:

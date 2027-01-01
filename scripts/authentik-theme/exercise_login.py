@@ -141,6 +141,19 @@ def register_key(person, session):
     return sign_in
 
 
+def confirm_enrollment(client, person, enroll, api=API):
+    step(enroll, "ak-stage-authenticator-totp")
+    check(not logged_in(client), "First factor alone allowed elevated access")
+    enrollment = urlsplit(enroll["config_url"])
+    check((enrollment.scheme, enrollment.netloc) == ("otpauth", "totp"), "Unexpected enrollment protocol")
+    options = parse_qs(enrollment.query)
+    code = TOTP(b32decode(options["secret"][0]), step=int(options["period"][0]),
+                digits=int(options["digits"][0]))
+    send(client, api=api, component=enroll["component"], code=str(code.token()).zfill(code.digits))
+    check(logged_in(client), "Failed to confirm the new TOTP device")
+    check(TOTPDevice.objects.filter(user=person, confirmed=True).count() == 1, "Missing enrolled device")
+
+
 def exercise_recovery(person):
     # Keep the one-time URL inside this process. No real account or outgoing request.
     output = StringIO()
@@ -185,16 +198,7 @@ admin, password = fixture()
 group = Group.objects.create(name="lab-elevated", is_superuser=True)
 admin.groups.add(group)
 browser, enroll = start(admin, password)
-step(enroll, "ak-stage-authenticator-totp")
-check(not logged_in(browser), "Password alone allowed elevated access")
-enrollment = urlsplit(enroll["config_url"])
-check((enrollment.scheme, enrollment.netloc) == ("otpauth", "totp"), "Unexpected enrollment protocol")
-options = parse_qs(enrollment.query)
-code = TOTP(b32decode(options["secret"][0]), step=int(options["period"][0]),
-            digits=int(options["digits"][0]))
-send(browser, component=enroll["component"], code=str(code.token()).zfill(code.digits))
-check(logged_in(browser), "Failed to confirm the new TOTP device")
-check(TOTPDevice.objects.filter(user=admin, confirmed=True).count() == 1, "Missing enrolled device")
+confirm_enrollment(browser, admin, enroll)
 browser, prompt = start(admin, password)
 step(prompt, "ak-stage-authenticator-validate")
 check(not logged_in(browser), "Missing challenge for a returning administrator")
@@ -224,3 +228,16 @@ browser, enroll = start(role_holder, password)
 step(enroll, "ak-stage-authenticator-totp")
 check(not logged_in(browser), "Missing local administrator group enforcement")
 print("Administrator group challenge OK")
+child = Group.objects.create(name="lab-nested")
+child.parents.add(group)
+for api in (API, DIRECT):
+    promoted, password = fixture()
+    session, _ = start(promoted, password)
+    use_key = register_key(promoted, session)
+    promoted.groups.add(child)
+    check(User.objects.get(pk=promoted.pk).is_superuser, "Expected inherited administrator")
+    locked, prompt = use_key(api, 1)
+    confirm_enrollment(locked, promoted, prompt, api)
+    check(locked.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == promoted.pk,
+          "Wrong administrator session")
+print("Inherited administrator passkey and mandatory TOTP enrollment OK")
