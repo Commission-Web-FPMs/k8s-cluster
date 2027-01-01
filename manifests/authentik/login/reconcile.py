@@ -13,6 +13,7 @@ from authentik.stages.authenticator_totp.models import AuthenticatorTOTPStage
 from authentik.stages.authenticator_validate.models import AuthenticatorValidateStage
 from authentik.stages.authenticator_webauthn.models import AuthenticatorWebAuthnStage
 from authentik.stages.identification.models import IdentificationStage
+from authentik.stages.user_login.models import UserLoginStage
 from authentik.tenants.models import Tenant
 
 
@@ -80,22 +81,41 @@ def admin_guard(flow):
             and not rule.group_id and not rule.user_id, "Unexpected MFA policy binding")
 
 
-def passkeys(identify):
+def unguarded_binding(flow, order, stage):
+    """Unconditional native step. Reject any policy which could skip it."""
+    binding = configured(FlowStageBinding, {"target": flow, "order": order}, stage=stage)
+    require(not PolicyBinding.objects.filter(target=binding).exists(),
+            "Review unexpected stage policies")
+
+
+def passkeys(identify, login):
     setup = configured(Flow, {"slug": "fpms-passkey-setup"},
                        name="FPMs - Clé d’accès", title="Ajouter une clé d’accès",
                        designation="stage_configuration", authentication="require_authenticated")
     create = configured(AuthenticatorWebAuthnStage, {"name": "fpms-passkey-registration"},
                         configure_flow=setup, friendly_name="Clé d’accès",
                         resident_key_requirement="required", user_verification="required")
-    configured(FlowStageBinding, {"target": setup, "order": 0}, stage=create)
+    unguarded_binding(setup, 0, create)
     require(steps(setup) == [(0, create.name)], "Unexpected passkey enrollment flow")
     verify = configured(AuthenticatorValidateStage, {"name": "fpms-passkey-autofill"},
                         device_classes=["webauthn"], not_configured_action="deny",
                         webauthn_user_verification="required", last_auth_threshold="seconds=0")
-    require(identify.webauthn_stage_id in (None, verify.pk), "Unmanaged passkey option")
-    if identify.webauthn_stage_id is None:
+    # Native button for devices without conditional autofill. Keep this flow
+    # behind the same administrator policy and session stage as the main entry.
+    direct = configured(Flow, {"slug": "fpms-passkey-login"},
+                        name="FPMs - Connexion par clé", title="Se connecter avec une clé d’accès",
+                        designation="authentication", authentication="require_unauthenticated")
+    unguarded_binding(direct, 10, verify)
+    admin_guard(direct)
+    unguarded_binding(direct, 100, login)
+    require(steps(direct) == [(10, verify.name), (40, ADMIN_STAGE), (100, login.name)],
+            "Unexpected passkey login flow")
+    require(identify.webauthn_stage_id in (None, verify.pk)
+            and identify.passwordless_flow_id in (None, direct.pk), "Unmanaged passkey option")
+    if identify.webauthn_stage_id is None or identify.passwordless_flow_id is None:
         identify.webauthn_stage = verify
-        identify.save(update_fields=["webauthn_stage"])
+        identify.passwordless_flow = direct
+        identify.save(update_fields=["webauthn_stage", "passwordless_flow"])
 
 
 @transaction.atomic
@@ -110,11 +130,15 @@ def reconcile():
     require(steps(flow) in (BASE_STAGES, desired), "Review existing login stage order")
     identify = IdentificationStage.objects.select_for_update().get(name=BASE_STAGES[0][1])
     require(set(identify.user_fields) == {"email", "username"}
-            and not identify.passwordless_flow_id and not identify.sources.exists(),
+            and not identify.captcha_stage_id and not identify.password_stage_id
+            and not identify.sources.exists(),
             "Review existing identification methods")
+    require(not PolicyBinding.objects.filter(target=flow).exists(),
+            "Review new flow policies before offering the passkey button")
+    login = UserLoginStage.objects.get(name=BASE_STAGES[-1][1])
     admin_guard(flow)
     require(steps(flow) == desired, "Administrator MFA is missing")
-    passkeys(identify)
+    passkeys(identify, login)
     if flow.title != TITLE:
         flow.title = TITLE
         flow.save(update_fields=["title"])

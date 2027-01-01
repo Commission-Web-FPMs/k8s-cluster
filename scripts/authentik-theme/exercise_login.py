@@ -31,6 +31,7 @@ if (os.environ.get("FPMS_DISPOSABLE_LOGIN_LAB") != "isolated"
 HOST = "authentik.test"
 API = "/api/v3/flows/executor/default-authentication-flow/"
 SETUP = "/api/v3/flows/executor/fpms-passkey-setup/"
+DIRECT = "/api/v3/flows/executor/fpms-passkey-login/"
 TITLE = "Connexion à la Fédé"
 
 
@@ -69,6 +70,8 @@ def start(person, password):
     first = send(client)
     step(first, "ak-stage-identification")
     check(first.get("passkey_challenge"), "No conditional passkey option")
+    check(urlsplit(first.get("passwordless_url", "")).path == "/if/flow/fpms-passkey-login/",
+          "No native passkey button")
     check(set(first["user_fields"]) == {"username", "email"}, "Changed identifiers")
     pwd = send(client, component=first["component"], uid_field=person.username)
     step(pwd, "ak-stage-password")
@@ -81,7 +84,7 @@ def fixture():
     return person, password
 
 
-def passkey_login(person, session):
+def register_key(person, session):
     """A fresh in-process FIDO2 client only for the fixed, non-routable test host."""
     enrollment = send(session, api=SETUP)
     step(enrollment, "ak-stage-authenticator-webauthn")
@@ -106,23 +109,36 @@ def passkey_login(person, session):
     check(WebAuthnDevice.objects.filter(user=person, rp_id=HOST, confirmed=True).count() == 1,
           "Native WebAuthn registration failed")
 
-    client = Client(HTTP_HOST=HOST)
-    first = send(client)
-    request = first["passkey_challenge"]
-    check(request.get("rpId") == HOST and request["userVerification"] == "required",
-          "Unexpected authentication domain or user verification")
-    data = wa.CollectedClientData.create(
-        wa.CollectedClientData.TYPE.GET, request["challenge"], "https://" + HOST)
-    auth = wa.AuthenticatorData.create(rp_hash, flags.UP | flags.UV, 1)
-    use = wa.AuthenticationResponse(
-        raw_id=identifier, response=wa.AuthenticatorAssertionResponse(
-            client_data=data, authenticator_data=auth,
-            signature=key.sign(auth + data.hash, ec.ECDSA(hashes.SHA256())),
-            user_handle=websafe_decode(options["user"]["id"])))
-    result = send(client, component=first["component"], passkey=dict(use))
-    check(WebAuthnDevice.objects.filter(user=person, sign_count=1).exists(),
-          "Authenticator did not validate the assertion")
-    return client, result
+    def sign_in(api, counter):
+        client = Client(HTTP_HOST=HOST)
+        first = send(client, api=api)
+        if api == DIRECT:
+            step(first, "ak-stage-authenticator-validate")
+            choices = first["device_challenges"]
+            check(len(choices) == 1 and choices[0]["device_class"] == "webauthn",
+                  "Passkey button must require WebAuthn")
+            request = choices[0]["challenge"]
+            field = "webauthn"
+        else:
+            step(first, "ak-stage-identification")
+            request = first["passkey_challenge"]
+            field = "passkey"
+        check(request.get("rpId") == HOST and request["userVerification"] == "required",
+              "Unexpected authentication domain or user verification")
+        data = wa.CollectedClientData.create(
+            wa.CollectedClientData.TYPE.GET, request["challenge"], "https://" + HOST)
+        auth = wa.AuthenticatorData.create(rp_hash, flags.UP | flags.UV, counter)
+        use = wa.AuthenticationResponse(
+            raw_id=identifier, response=wa.AuthenticatorAssertionResponse(
+                client_data=data, authenticator_data=auth,
+                signature=key.sign(auth + data.hash, ec.ECDSA(hashes.SHA256())),
+                user_handle=websafe_decode(options["user"]["id"])))
+        result = send(client, api=api, component=first["component"], **{field: dict(use)})
+        check(WebAuthnDevice.objects.filter(user=person, sign_count=counter).exists(),
+              "Authenticator did not validate the assertion")
+        return client, result
+
+    return sign_in
 
 
 def exercise_recovery(person):
@@ -152,11 +168,19 @@ check(send(anonymous, api=SETUP).get("component") != "ak-stage-authenticator-web
       and not logged_in(anonymous), "Anonymous registration allowed")
 browser, _ = start(member, password)
 check(logged_in(browser), "Ordinary user cannot log in")
-passwordless, _ = passkey_login(member, browser)
-check(logged_in(passwordless), "Member passkey sign-in failed")
-check(passwordless.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == member.pk,
-      "Passkey opened the wrong session")
+use_key = register_key(member, browser)
+for counter, api in enumerate((API, DIRECT), start=1):
+    passwordless, _ = use_key(api, counter)
+    check(logged_in(passwordless), "Member passkey sign-in failed")
+    check(passwordless.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == member.pk,
+          "Passkey opened the wrong session")
 print("Optional member sign-in by password and by verified passkey OK")
+member.is_active = False
+member.save(update_fields=["is_active"])
+for counter, api in enumerate((API, DIRECT), start=3):
+    disabled, _ = use_key(api, counter)
+    check(not logged_in(disabled), "Inactive account was admitted")
+print("Inactive member denied on both passkey paths OK")
 admin, password = fixture()
 group = Group.objects.create(name="lab-elevated", is_superuser=True)
 admin.groups.add(group)
@@ -185,11 +209,13 @@ if code.t() <= device.last_t:
 send(browser, component=prompt["component"], code=str(code.token()).zfill(device.digits))
 check(logged_in(browser), "Returning administrator was not admitted after two factors")
 print("Mandatory enrollment and verified first and returning administrator sign-in OK")
-passwordless, extra = passkey_login(admin, browser)
-step(extra, "ak-stage-authenticator-validate")
-check(not logged_in(passwordless), "Passkey alone granted administrator access")
-check({option["device_class"] for option in extra["device_challenges"]} == {"totp"},
-      "Passkey login must request an independent TOTP device")
+use_key = register_key(admin, browser)
+for counter, api in enumerate((API, DIRECT), start=1):
+    passwordless, extra = use_key(api, counter)
+    step(extra, "ak-stage-authenticator-validate")
+    check(not logged_in(passwordless), "Passkey alone granted administrator access")
+    check({option["device_class"] for option in extra["device_challenges"]} == {"totp"},
+          "Passkey login must request an independent TOTP device")
 print("Administrator passkey requires a separate TOTP OK")
 exercise_recovery(admin)
 role_holder, password = fixture()
