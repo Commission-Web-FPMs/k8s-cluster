@@ -161,16 +161,29 @@ def _postgres(databases):
     ]
 
 
-def _storage(ns, claim, title):
-    pvc = f'{ns},persistentvolumeclaim="{claim}"'
+def _storage(ns, workload, title):
+    # Un ancien PVC peut rester lié après une migration. Les jobs de contrôle
+    # et les pods terminés ne désignent pas le volume de l’application.
+    key = "namespace, persistentvolumeclaim"
+    claims = (
+        f'max by ({key}) (kube_pod_spec_volumes_persistentvolumeclaims_info'
+        f'{{{ns},pod=~"{workload}-.+",volume="data"}} and on (namespace, pod) '
+        f'(kube_pod_status_phase{{{ns},phase=~"Running|Pending"}} == 1))'
+    )
+    bound = f'max by ({key}) (kube_persistentvolumeclaim_status_phase{{{ns},phase="Bound"}})'
+    requested = f'max by ({key}) (kube_persistentvolumeclaim_resource_requests_storage_bytes{{{ns}}})'
+    legend = NS + " · {{persistentvolumeclaim}}"
     quota = f'{ns},resource=~"limits[.](cpu|memory)|pods|requests[.]storage"'
     return [
         row(title),
-        stat("Volume lié", f'kube_persistentvolumeclaim_status_phase{{{pvc},phase="Bound"}}',
-             legend=NS, w=6, h=5, **STATUS),
-        stat("Capacité demandée", f'kube_persistentvolumeclaim_resource_requests_storage_bytes{{{pvc}}}',
-             "bytes", legend=NS, w=6, h=5, color="blue",
-             desc="Capacité demandée par le PVC local. Le taux de remplissage réel n’est pas publié par ce pilote."),
+        stat("Volume lié", f'({bound} and on ({key}) {claims}) or on ({key}) (0 * {claims} - 1)',
+             legend=legend, w=6, h=5, **OK, mapping={-1: "État inconnu", 0: "Non lié", 1: "Lié"},
+             desc="PVC déclaré par un pod en cours d’exécution ou en attente. Aucun volume ne s’affiche "
+                  "sans pod correspondant. Un état inconnu indique un PVC absent ou une mesure indisponible."),
+        stat("Capacité demandée", f'{requested} and on ({key}) {claims}',
+             "bytes", legend=legend, w=6, h=5, color="blue",
+             desc="Capacité demandée pour chaque PVC identifié. Une mesure absente ne vaut pas zéro. "
+                  "Le taux de remplissage réel n’est pas publié par ce pilote."),
         graph("Utilisation des quotas", f'kube_resourcequota{{{quota},type="used"}} / ignoring(type) '
               f'(kube_resourcequota{{{quota},type="hard"}} > 0)', "percentunit",
               legend=NS + " · {{resource}}", minval=0, w=12, h=5,
@@ -238,7 +251,7 @@ def _app(uid, title, prefix, description):
         panels.extend(_mysql(ns))
         panels.extend(_storage(ns, "mysql", "Volume MySQL et quotas"))
     if uid == "cap":
-        panels.extend(_storage(ns, "uploads", "Images du catalogue et quotas"))
+        panels.extend(_storage(ns, "backend", "Images du catalogue et quotas"))
     return board("comweb-" + uid, title, description, panels, variables=variables, tags=["applications", prefix])
 
 

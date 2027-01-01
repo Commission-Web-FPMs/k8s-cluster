@@ -427,3 +427,18 @@
   Grafana a transmis un pas de 120 s sur les cinq requêtes des panneaux
   ajustés, pour six heures affichées. Vérifier la charge et la rétention
   dans le cluster après la création du volume local par GitOps.
+
+## 2027-01-01 00:29 UTC — Collecte active et publication de Grafana
+
+- Sur `383ce45`, la racine et les deux applications de supervision sont
+  synchronisées et saines. Prometheus est prêt depuis 00 h 28. Son volume
+  local de 6 Gio est lié sur un autre nœud que le primaire PostgreSQL.
+  Les deux fichiers de configuration et les 21 tableaux correspondent à Git.
+  Les 17 sondes des services déjà publiés passent.
+- Actif DEV utilise `mysql-b` et garde le premier volume `mysql` lié.
+  Les huit références de PVC vues par kube-state-metrics confirment les
+  quatre montages des applications CAP et Actif. Déterminer le PVC
+  depuis les pods actifs ou en attente pour écarter les anciennes copies.
+- Les cinq objets Grafana et la configuration de collecte ont passé
+  la validation serveur avant activation. Contrôler la route, les
+  permissions et les 58 cibles après la réconciliation.

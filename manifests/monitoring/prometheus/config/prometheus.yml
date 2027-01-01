@@ -136,7 +136,7 @@ scrape_configs:
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: "kube_(node_(status_(condition|allocatable|capacity)|spec_unschedulable)|namespace_status_phase|service_(info|status_load_balancer_ingress)|\
-          pod_(info|status_phase|status_ready|start_time|container_status_(ready|restarts_total|waiting_reason)|container_resource_(requests|limits))|\
+          pod_(info|spec_volumes_persistentvolumeclaims_info|status_phase|status_ready|start_time|container_status_(ready|restarts_total|waiting_reason)|container_resource_(requests|limits))|\
           deployment_(spec_replicas|status_replicas_(available|updated))|statefulset_(replicas|status_replicas_ready)|\
           daemonset_status_(desired_number_scheduled|number_ready)|job_status_(active|succeeded|failed)|resourcequota|\
           persistentvolumeclaim_(info|resource_requests_storage_bytes|status_phase)|persistentvolume_(capacity_bytes|status_phase))"
