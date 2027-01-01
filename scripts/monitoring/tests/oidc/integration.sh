@@ -48,9 +48,10 @@ chmod -R a+rX "$TEST_DIR"/{identity,credentials,tls,grafana.ini}
 
 run_test() {
   # Ne jamais envoyer une erreur contenant un cookie ou une URL de retour à la CI.
-  local marker="OIDC · $1 OK"
+  local script="${2:-oidc}"
+  local marker="OIDC · $script $1 OK"
   compose exec -T server ak shell -c \
-    "from runpy import run_path; run_path('/tests/oidc.py')['$1'](); print('$marker')" \
+    "from runpy import run_path; run_path('/tests/$script.py')['$1'](); print('$marker')" \
     2>/dev/null | awk -v marker="$marker" '/^OIDC · / {print} $0 == marker {ok=1} END {exit !ok}'
 }
 trap 'compose down --volumes || { rm -rf -- "${TEST_DIR:?}"; exit 1; }; rm -rf -- "${TEST_DIR:?}"' EXIT
@@ -59,3 +60,4 @@ run_test prepare
 # Le serveur relit le certificat de sa marque au démarrage.
 compose up --wait --wait-timeout 180 -d --force-recreate --no-deps server
 run_test verify
+run_test verify ntfy-identity

@@ -29,7 +29,7 @@ def render(path):
     return objects
 
 
-def check_application(bootstrap, name, objects, namespace, keys):
+def check_application(bootstrap, name, objects, namespace, secrets):
     project = bootstrap["AppProject", "argocd", name]["spec"]
     app = bootstrap["Application", "argocd", name]["spec"]
     assert app["project"] == name and app["source"]["targetRevision"] == "main"
@@ -57,14 +57,19 @@ def check_application(bootstrap, name, objects, namespace, keys):
                 security = container["securityContext"]
                 assert security["allowPrivilegeEscalation"] is False
                 assert security["capabilities"] == {"drop": ["ALL"]}
-    assert sum(kind == "SealedSecret" for kind, _, _ in objects) == 1
-    sealed = objects["SealedSecret", namespace, "grafana-authentik"]
+    assert {name for kind, _, name in objects if kind == "SealedSecret"} == set(secrets)
+    for secret, keys in secrets.items():
+        check_secret(objects["SealedSecret", namespace, secret], namespace, secret, keys)
+
+
+def check_secret(sealed, namespace, name, keys):
     for scope in ("cluster-wide", "namespace-wide"):
         assert f"sealedsecrets.bitnami.com/{scope}" not in sealed["metadata"].get("annotations", {})
     spec = sealed["spec"]
     assert set(spec) == {"template", "encryptedData"}
     assert set(spec["template"]) == {"metadata", "type"}
-    assert spec["template"]["metadata"] == {"name": "grafana-authentik", "namespace": namespace}
+    assert spec["template"]["metadata"] == {"name": name, "namespace": namespace}
+    assert spec["template"]["type"] == "Opaque"
     assert set(spec["encryptedData"]) == keys
     for value in spec["encryptedData"].values():
         assert len(base64.b64decode(value, validate=True)) > 256, "Enveloppe de secret trop courte"
@@ -87,9 +92,16 @@ def main():
     labels = bootstrap["Namespace", None, "monitoring"]["metadata"]["labels"]
     assert labels["pod-security.kubernetes.io/enforce"] == "restricted"
     common = {"client-id", "client-secret"}
-    check_application(bootstrap, "monitoring-identity", identity, "authentik", common)
-    check_application(bootstrap, "monitoring", monitoring, "monitoring",
-                      common | {"secret-key", "metrics-password", "bootstrap-password"})
+    check_application(bootstrap, "monitoring-identity", identity, "authentik", {
+        "grafana-authentik": common, "ntfy-authentik": common,
+    })
+    check_application(bootstrap, "monitoring", monitoring, "monitoring", {
+        "grafana-authentik": common | {"secret-key", "metrics-password", "bootstrap-password"},
+        "ntfy-authentik": common | {"cookie-secret", "reader-header"},
+        "ntfy-service": {"auth-users", "auth-tokens", "web-push-private-key", "web-push-public-key",
+                         "web-push-email-address"},
+        "alertmanager-delivery": {"smtp-from", "smtp-to", "smtp-password", "ntfy-token"},
+    })
 
     routes = [obj["spec"] for (kind, _, _), obj in monitoring.items() if kind == "HTTPRoute"]
     assert len(routes) == 1 and routes[0]["hostnames"] == [GRAFANA] and routes[0]["rules"]
@@ -113,7 +125,7 @@ def main():
         http = modules[module]["http"]
         assert http["fail_if_not_ssl"] and not http["follow_redirects"]
     assert not expected
-    print(f"Deux applications isolées, deux enveloppes, une route Grafana, {len(probes)} sondes HTTPS")
+    print(f"Deux applications isolées, six enveloppes, {len(routes)} routes et {len(probes)} sondes HTTPS")
 
 
 if __name__ == "__main__":

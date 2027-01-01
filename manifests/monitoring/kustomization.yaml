@@ -5,6 +5,9 @@ kind: Kustomization
 # Cette application ne peut écrire que dans le namespace monitoring.
 resources:
   - credentials/monitoring.sealed.yaml
+  - credentials/ntfy-authentik.sealed.yaml
+  - credentials/ntfy-service.sealed.yaml
+  - credentials/alertmanager-delivery.sealed.yaml
   - dashboards/
   - node-exporter/
   - exporters/

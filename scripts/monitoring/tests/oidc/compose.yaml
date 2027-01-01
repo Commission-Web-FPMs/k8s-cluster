@@ -17,6 +17,8 @@ services:
       - ${TEST_DIR:?}/credentials:/oidc:ro
       - ${TEST_DIR:?}/tls:/tls:ro
       - ../monitoring/tests/oidc/verify.py:/tests/oidc.py:ro
+      - ../../manifests/monitoring/identity/ntfy:/tests/ntfy:ro
+      - ../monitoring/tests/ntfy-identity/verify.py:/tests/ntfy-identity.py:ro
       - ../../manifests/monitoring/dashboards:/tests/dashboards:ro
   grafana:
     image: ${TEST_GRAFANA_IMAGE:?}

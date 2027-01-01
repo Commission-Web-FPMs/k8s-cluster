@@ -132,10 +132,10 @@ Kubernetes ou modifier des objets de portée cluster.
 
 - [monitoring-identity](../manifests/monitoring/bootstrap/identity.yaml)
   se limite au namespace `authentik` et aux types SealedSecret, ConfigMap,
-  Job et NetworkPolicy. Ce projet définit uniquement le
-  [client Grafana](../manifests/monitoring/identity/).
-  Le Job vérifie les permissions de six profils synthétiques dans la même
-  transaction. Un échec annule l’écriture dans la base. Une seule tentative
+  Job et NetworkPolicy. Le [client Grafana](../manifests/monitoring/identity/)
+  est provisionné en vague 3, puis le [client ntfy](../manifests/monitoring/identity/ntfy/)
+  en vague 4. Chaque Job vérifie six profils synthétiques dans sa propre
+  transaction. Un échec annule l’écriture de ce client. Une seule tentative
   par Job limite les démarrages à froid. Argo CD espace les réessais.
 - [monitoring](../manifests/monitoring/bootstrap/application.yaml)
   gère exclusivement le namespace `monitoring`. Modifier les tableaux ou la
@@ -200,12 +200,12 @@ bash scripts/monitoring/tests/oidc/integration.sh
 
 ### Contrôles sur le cluster
 
-La CI vérifie la structure et la portée des deux SealedSecrets. Après les
+La CI vérifie la structure et la portée des six SealedSecrets. Après les
 contrôles de contexte, valider leur déchiffrement auprès du contrôleur avant
 de publier une modification. Aucune valeur déchiffrée ne doit sortir du cluster.
 
 ```sh
-for f in manifests/monitoring/identity/authentik.sealed.yaml manifests/monitoring/credentials/monitoring.sealed.yaml
+for f in manifests/monitoring/identity/*.sealed.yaml manifests/monitoring/credentials/*.sealed.yaml
 do
   kubeseal --kubeconfig "$KUBECONFIG" --context comweb-k8s-dev \
     --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \

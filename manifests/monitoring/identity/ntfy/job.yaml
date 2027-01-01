@@ -1,0 +1,100 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ntfy-oidc
+  namespace: authentik
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  # Une seule tentative par opération. Les réessais espacés sont gérés par Argo CD.
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ntfy-oidc
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      # Le démarrage de Django charge de nombreux fichiers. Éviter la VM
+      # qui sert déjà le fournisseur d'identité pendant les déploiements.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: authentik}
+                topologyKey: kubernetes.io/hostname
+            - weight: 100
+              podAffinityTerm:
+                namespaces: [comweb-db]
+                labelSelector:
+                  matchLabels: {cnpg.io/cluster: comweb-db, cnpg.io/instanceRole: primary}
+                topologyKey: kubernetes.io/hostname
+            # Conserver de la marge pour la génération des manifests GitOps.
+            - weight: 40
+              podAffinityTerm:
+                namespaces: [argocd]
+                labelSelector:
+                  matchLabels: {app.kubernetes.io/name: argocd-repo-server}
+                topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: provision
+          image: ghcr.io/goauthentik/server:2026.8.2@sha256:ff8489a5af4f4fe415ffd180a8e3c10b120bc2592d13d79dac050d977f7b9ecd
+          command: [ak, shell, -c]
+          args:
+            - exec(open("/ntfy/provision.py").read())
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: AUTHENTIK_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: authentik-secret, key: AUTHENTIK_SECRET_KEY}
+            - name: AUTHENTIK_POSTGRESQL__PASSWORD
+              valueFrom:
+                secretKeyRef: {name: authentik-secret, key: AUTHENTIK_POSTGRESQL__PASSWORD}
+            - name: AUTHENTIK_POSTGRESQL__HOST
+              value: comweb-db-rw.comweb-db.svc.cluster.local
+            - name: AUTHENTIK_POSTGRESQL__PORT
+              value: "5432"
+            - name: AUTHENTIK_POSTGRESQL__NAME
+              value: authentik
+            - name: AUTHENTIK_POSTGRESQL__USER
+              value: authentik
+            - name: AUTHENTIK_POSTGRESQL__SSLMODE
+              value: require
+            - name: AUTHENTIK_LOG_LEVEL
+              value: warning
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          volumeMounts:
+            - name: blueprint
+              mountPath: /ntfy
+              readOnly: true
+            - name: client
+              mountPath: /ntfy-oidc
+              readOnly: true
+      volumes:
+        - name: blueprint
+          configMap:
+            name: ntfy-oidc
+        - name: client
+          secret:
+            secretName: ntfy-authentik
+            defaultMode: 0440
+            items:
+              - {key: client-id, path: client-id}
+              - {key: client-secret, path: client-secret}

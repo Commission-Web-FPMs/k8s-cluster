@@ -4,6 +4,8 @@ resources:
   - authentik.sealed.yaml
   - job.yaml
   - networkpolicy.yaml
+  - ntfy.sealed.yaml
+  - ntfy/
 configMapGenerator:
   - name: grafana-oidc
     namespace: authentik
