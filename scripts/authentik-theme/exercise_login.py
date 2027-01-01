@@ -3,16 +3,24 @@ import json
 import os
 import secrets
 from base64 import b32decode
+from io import StringIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
+from django.core.management import call_command
 from django.test import Client
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from fido2 import webauthn as wa
+from fido2.cose import ES256
+from fido2.utils import sha256, websafe_decode
 
 from authentik.core.models import Group, User
 from authentik.flows.models import Flow
 from authentik.stages.authenticator.oath import TOTP
 from authentik.stages.authenticator_totp.models import TOTPDevice
+from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 
 
 if (os.environ.get("FPMS_DISPOSABLE_LOGIN_LAB") != "isolated"
@@ -22,6 +30,7 @@ if (os.environ.get("FPMS_DISPOSABLE_LOGIN_LAB") != "isolated"
 
 HOST = "authentik.test"
 API = "/api/v3/flows/executor/default-authentication-flow/"
+SETUP = "/api/v3/flows/executor/fpms-passkey-setup/"
 TITLE = "Connexion à la Fédé"
 
 
@@ -72,19 +81,82 @@ def fixture():
     return person, password
 
 
+def passkey_login(person, session):
+    """A fresh in-process FIDO2 client only for the fixed, non-routable test host."""
+    enrollment = send(session, api=SETUP)
+    step(enrollment, "ak-stage-authenticator-webauthn")
+    options = enrollment["registration"]
+    selection = options["authenticatorSelection"]
+    check(selection["residentKey"] == "required" and selection["userVerification"] == "required",
+          "Missing discoverability or user verification in passkey enrollment")
+    check(options["rp"]["id"] == HOST, "Unexpected registration domain")
+    key = ec.generate_private_key(ec.SECP256R1())
+    identifier = secrets.token_bytes(32)
+    flags = wa.AuthenticatorData.FLAG
+    rp_hash = sha256(HOST.encode())
+    credential = wa.AttestedCredentialData.create(
+        bytes(16), identifier, ES256.from_cryptography_key(key.public_key()))
+    attested = wa.AuthenticatorData.create(rp_hash, flags.UP | flags.UV | flags.AT, 0, credential)
+    registration = wa.RegistrationResponse(
+        raw_id=identifier, response=wa.AuthenticatorAttestationResponse(
+            client_data=wa.CollectedClientData.create(
+                wa.CollectedClientData.TYPE.CREATE, options["challenge"], "https://" + HOST),
+            attestation_object=wa.AttestationObject.create("none", attested, {})))
+    send(session, api=SETUP, component=enrollment["component"], response=dict(registration))
+    check(WebAuthnDevice.objects.filter(user=person, rp_id=HOST, confirmed=True).count() == 1,
+          "Native WebAuthn registration failed")
+
+    client = Client(HTTP_HOST=HOST)
+    first = send(client)
+    request = first["passkey_challenge"]
+    check(request.get("rpId") == HOST and request["userVerification"] == "required",
+          "Unexpected authentication domain or user verification")
+    data = wa.CollectedClientData.create(
+        wa.CollectedClientData.TYPE.GET, request["challenge"], "https://" + HOST)
+    auth = wa.AuthenticatorData.create(rp_hash, flags.UP | flags.UV, 1)
+    use = wa.AuthenticationResponse(
+        raw_id=identifier, response=wa.AuthenticatorAssertionResponse(
+            client_data=data, authenticator_data=auth,
+            signature=key.sign(auth + data.hash, ec.ECDSA(hashes.SHA256())),
+            user_handle=websafe_decode(options["user"]["id"])))
+    result = send(client, component=first["component"], passkey=dict(use))
+    check(WebAuthnDevice.objects.filter(user=person, sign_count=1).exists(),
+          "Authenticator did not validate the assertion")
+    return client, result
+
+
+def exercise_recovery(person):
+    # Keep the one-time URL inside this process. No real account or outgoing request.
+    output = StringIO()
+    call_command("create_recovery_key", "5", person.username, stdout=output)
+    path = output.getvalue().strip().splitlines()[-1]
+    check(path.startswith("/") and not urlsplit(path).netloc and "/use-token/" in path,
+          "Unexpected recovery link")
+    client = Client(HTTP_HOST=HOST)
+    check(client.get(path, secure=True).status_code == 302 and logged_in(client),
+          "Emergency recovery failed")
+    check(client.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == person.pk,
+          "Wrong user after recovery")
+    check(TOTPDevice.objects.filter(user=person, confirmed=True).exists(),
+          "Recovery removed a registered device")
+    print("Isolated emergency recovery OK")
+
+
 check(Flow.objects.get(slug="default-authentication-flow").title == TITLE, "Title changed after initial bootstrap")
 scope = {}
 exec(compile(Path("/tests/login.py").read_text(), "login.py", "exec"), scope)
 print("Reconciliation across processes OK")
 member, password = fixture()
+anonymous = Client(HTTP_HOST=HOST)
+check(send(anonymous, api=SETUP).get("component") != "ak-stage-authenticator-webauthn"
+      and not logged_in(anonymous), "Anonymous registration allowed")
 browser, _ = start(member, password)
 check(logged_in(browser), "Ordinary user cannot log in")
-registration = send(browser, api="/api/v3/flows/executor/fpms-passkey-setup/")
-step(registration, "ak-stage-authenticator-webauthn")
-selection = registration["registration"]["authenticatorSelection"]
-check(selection["residentKey"] == "required" and selection["userVerification"] == "required",
-      "Missing discoverability or user verification in passkey enrollment")
-print("Optional member MFA and passkey offer OK")
+passwordless, _ = passkey_login(member, browser)
+check(logged_in(passwordless), "Member passkey sign-in failed")
+check(passwordless.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == member.pk,
+      "Passkey opened the wrong session")
+print("Optional member sign-in by password and by verified passkey OK")
 admin, password = fixture()
 group = Group.objects.create(name="lab-elevated", is_superuser=True)
 admin.groups.add(group)
@@ -113,6 +185,13 @@ if code.t() <= device.last_t:
 send(browser, component=prompt["component"], code=str(code.token()).zfill(device.digits))
 check(logged_in(browser), "Returning administrator was not admitted after two factors")
 print("Mandatory enrollment and verified first and returning administrator sign-in OK")
+passwordless, extra = passkey_login(admin, browser)
+step(extra, "ak-stage-authenticator-validate")
+check(not logged_in(passwordless), "Passkey alone granted administrator access")
+check({option["device_class"] for option in extra["device_challenges"]} == {"totp"},
+      "Passkey login must request an independent TOTP device")
+print("Administrator passkey requires a separate TOTP OK")
+exercise_recovery(admin)
 role_holder, password = fixture()
 role_holder.groups.add(Group.objects.create(name="admin"))
 browser, enroll = start(role_holder, password)

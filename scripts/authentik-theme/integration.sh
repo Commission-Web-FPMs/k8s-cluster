@@ -70,4 +70,9 @@ verify_theme
 compose exec -T server ak shell -c '
 from pathlib import Path
 exec(compile(Path("/tests/exercise_login.py").read_text(), "exercise_login.py", "exec"), {})
+' 2>&1 | awk '
+  /^[A-Za-z ]+ OK$/ {print}
+  /File "exercise_login.py", line [0-9]+/ {print}
+  /^RuntimeError: [a-zA-Z0-9 ._,-]+$/ {print}
+  /^[a-zA-Z.]+Error:/ {split($0, p, ":"); print "Isolated login test failed:", p[1]}
 '
