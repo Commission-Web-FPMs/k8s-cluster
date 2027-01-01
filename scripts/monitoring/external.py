@@ -2,13 +2,14 @@
 """Sonder depuis l'extérieur les routes publiques nécessaires aux alertes.
 
 Exécutable seul, sans identifiant. Aucune redirection suivie, aucun cookie
-renvoyé. Seuls le bilan et les noms fixes des contrôles en échec sont émis.
+renvoyé. Seuls les contrôles et les catégories d’erreur sont émis.
 """
 
 from contextlib import closing
 from http.client import HTTPSConnection
 import json
 from queue import Empty, Queue
+import socket
 import ssl
 import sys
 from threading import Thread
@@ -75,13 +76,26 @@ def probe(name):
 def measure(name, results):
     try:
         ok = probe(name)
+        reason = "réponse inattendue"
+    except socket.gaierror:
+        ok, reason = False, "DNS"
+    except ssl.SSLCertVerificationError:
+        ok, reason = False, "certificat"
+    except ssl.SSLError:
+        ok, reason = False, "TLS"
+    except TimeoutError:
+        ok, reason = False, "délai réseau"
+    except ConnectionError:
+        ok, reason = False, "connexion"
+    except ValueError:
+        ok, reason = False, "format de réponse"
     except Exception:
         # Une exception HTTP peut contenir un en-tête ou un extrait de réponse.
-        ok = False
-    results.put((name, ok))
+        ok, reason = False, "transport"
+    results.put((name, ok, reason))
 
 
-def check():
+def check(reasons=None):
     """Relancer uniquement les contrôles en échec, en 18 secondes au maximum."""
     status = dict.fromkeys(PROBES, False)
     for delay in (0, 1, 2):
@@ -94,22 +108,27 @@ def check():
         results = Queue()
         deadline = time.monotonic() + TIMEOUT
         for name in pending:
+            if reasons is not None:
+                reasons[name] = "délai global"
             Thread(target=measure, args=(name, results), daemon=True).start()
         for _ in pending:
             try:
-                name, ok = results.get(timeout=max(0, deadline - time.monotonic()))
+                name, ok, reason = results.get(timeout=max(0, deadline - time.monotonic()))
             except Empty:
                 break
             status[name] = ok
+            if reasons is not None and not ok:
+                reasons[name] = reason
     return status
 
 
 def main():
-    status = check()
+    reasons = {}
+    status = check(reasons)
     failed = [name for name, ok in status.items() if not ok]
     print(f"Sondes HTTPS externes réussies {sum(status.values())}/{len(status)}")
     if failed:
-        print("Échec des contrôles " + ", ".join(failed))
+        print("Échec des contrôles " + ", ".join(f"{name} ({reasons[name]})" for name in failed))
         return 1
     return 0
 

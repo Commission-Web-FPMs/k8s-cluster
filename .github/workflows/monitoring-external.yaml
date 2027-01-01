@@ -6,7 +6,8 @@ on:
       - scripts/monitoring/external.py
       - .github/workflows/monitoring-external.yaml
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    # UTC, hors du début d’heure. Intervalles visés de quinze minutes.
+    - cron: "5-59/15 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
