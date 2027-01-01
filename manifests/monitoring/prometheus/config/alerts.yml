@@ -198,3 +198,22 @@ groups:
         labels: {severity: critique}
         annotations:
           summary: "La dernière configuration de collecte a été refusée."
+  # Test de remise entre 2027-01-01T01:48:45+00:00 et 2027-01-01T01:51:30+00:00.
+  # Cette fenêtre absolue se ferme même en cas d'interruption de la synchronisation.
+  - name: test-diffusion
+    interval: 15s
+    rules:
+      - alert: TestComWebD49D9D74Critique
+        expr: |
+          (
+            label_replace(vector(1), "instance", "test-a", "", "")
+            or label_replace(vector(1), "instance", "test-b", "", "")
+          ) and on () (vector(time()) >= 1798768125 and vector(time()) < 1798768290)
+        labels: {severity: critique}
+        annotations:
+          summary: "TEST de réception de deux signaux groupés. Aucun incident réel."
+      - alert: TestComWebD49D9D74Avertissement
+        expr: (vector(time()) >= 1798768125 and vector(time()) < 1798768290)
+        labels: {severity: avertissement}
+        annotations:
+          summary: "TEST de réception silencieuse sur ntfy. Aucun incident réel."
