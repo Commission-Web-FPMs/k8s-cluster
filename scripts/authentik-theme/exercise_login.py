@@ -2,7 +2,9 @@
 import json
 import os
 import secrets
+from base64 import b32decode
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.test import Client
@@ -89,9 +91,12 @@ admin.groups.add(group)
 browser, enroll = start(admin, password)
 step(enroll, "ak-stage-authenticator-totp")
 check(not logged_in(browser), "Password alone allowed elevated access")
-device = browser.session["totp_device"]
-code = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift)
-send(browser, component=enroll["component"], code=str(code.token()).zfill(device.digits))
+enrollment = urlsplit(enroll["config_url"])
+check((enrollment.scheme, enrollment.netloc) == ("otpauth", "totp"), "Unexpected enrollment protocol")
+options = parse_qs(enrollment.query)
+code = TOTP(b32decode(options["secret"][0]), step=int(options["period"][0]),
+            digits=int(options["digits"][0]))
+send(browser, component=enroll["component"], code=str(code.token()).zfill(code.digits))
 check(logged_in(browser), "Failed to confirm the new TOTP device")
 check(TOTPDevice.objects.filter(user=admin, confirmed=True).count() == 1, "Missing enrolled device")
 browser, prompt = start(admin, password)
