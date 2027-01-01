@@ -8,3 +8,4 @@ resources:
   - dashboards/
   - node-exporter/
   - exporters/
+  - prometheus/

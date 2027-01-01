@@ -174,9 +174,14 @@ def verify_collection(api):
     rules = [r for g in api.get("rules", {"type": "alert"})["groups"] for r in g["rules"]]
     require(len(rules) == 18 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
     count = len(read_dashboards(DASHBOARDS))
+    # Le compteur global inclut les éventuels essais des éditeurs.
+    # kube-state-metrics peut répondre avant d'avoir chargé tous ses inventaires.
     for expr, expected in (
         ("sum(probe_success)", PROBES),
         ('sum(kube_node_status_condition{condition="Ready",status="true"})', 3),
+        ('count(kube_pod_info{namespace="monitoring"}) >= bool 7', 1),
+        ('count(kube_deployment_spec_replicas{namespace="monitoring"})', 4),
+        ('kube_daemonset_status_number_ready{namespace="monitoring",daemonset="node-exporter"}', 3),
         ('count(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 3),
         ('max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 0),
         ("prometheus_config_last_reload_successful", 1),
@@ -184,20 +189,16 @@ def verify_collection(api):
         ("prometheus_tsdb_retention_limit_seconds", 15 * 86400),
         ("prometheus_tsdb_compactions_failed_total", 0),
         ("prometheus_tsdb_wal_writes_failed_total", 0),
-        # Le compteur global inclut les éventuels essais des éditeurs.
-        ("sum(grafana_stat_totals_dashboard)", count),
+        (f"sum(grafana_stat_totals_dashboard) >= bool {count}", 1),
         ('count(node_filesystem_avail_bytes{mountpoint="/nodefs"} > 0)', 3),
         ("count(node_pressure_io_stalled_seconds_total)", 3),
         ("count(node_pressure_memory_stalled_seconds_total)", 3),
+        ("count(node_scrape_collector_success)", 24),
         ("sum(1 - node_scrape_collector_success)", 0),
     ):
         series = api.get("query", {"query": expr})["result"]
-        require(len(series) == 1, f"Vérifier le nombre de séries pour {expr}")
-        value = float(series[0]["value"][1])
-        if expr == "sum(grafana_stat_totals_dashboard)":
-            require(value >= count, f"Moins de {count} tableaux dans Grafana")
-        else:
-            require(value == expected, f"Vérifier {expr} (valeur attendue {expected})")
+        require(len(series) == 1 and float(series[0]["value"][1]) == expected,
+                f"Vérifier {expr} (valeur attendue {expected})")
     print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
 
 

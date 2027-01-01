@@ -60,7 +60,7 @@ def stat(title, expr, unit="short", *, w=6, h=4, legend="", desc="", color="gree
 
 
 def graph(title, expr, unit="short", *, w=12, h=8, legend="", desc="", stack=False,
-          minval=None, maxval=None):
+          minval=None, maxval=None, max_points=480, min_step=None):
     panel = _panel("timeseries", title, expr, unit, w, h, legend, desc)
     defaults = panel["fieldConfig"]["defaults"]
     defaults["color"] = {"mode": "palette-classic"}
@@ -76,7 +76,10 @@ def graph(title, expr, unit="short", *, w=12, h=8, legend="", desc="", stack=Fal
         "tooltip": {"mode": "multi", "sort": "desc"},
     }
     # Borne le coût des séries sur les longues plages, y compris sur mobile.
-    panel["maxDataPoints"] = 480
+    panel["maxDataPoints"] = max_points
+    if min_step:
+        for target in panel["targets"]:
+            target["interval"] = min_step
     return panel
 
 

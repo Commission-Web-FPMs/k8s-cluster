@@ -378,3 +378,52 @@
 - Les 539 cas locaux d’inventaire et les 16 cas HTTPS simulés passent.
   Contrôle dans le navigateur à 320 et 390 px avec données simulées, axes
   de chronologie élargis et deux titres raccourcis après inspection.
+
+## 2026-12-31 23:35 — Vérification des sondes et des rôles
+
+- `f1c137e` contient les préférences de placement et les titres raccourcis.
+  Les quatre titres restent entiers dans le navigateur à 320 px. Après un
+  délai d’API sur la ConfigMap et un réessai, les 21 définitions installées
+  sont identiques à Git, soit 384 428 octets. Les sondes distinguent le 200
+  de Site Fédé du 503 de l’émetteur Grafana. Après un inventaire initial
+  incomplet, kube-state-metrics expose 79 pods et 34 déploiements.
+  Contrôle de 18 expressions de vérification avec 37 cas locaux.
+- Dans un laboratoire local isolé, le Job a été appliqué deux fois à
+  Authentik 2026.8.2 avec PostgreSQL 17.12. Grafana 13.4.1 a vérifié la
+  signature du jeton après échange du code PKCE S256. Hôtes, ports,
+  chemins et secrets du laboratoire remplacent ceux du déploiement.
+  Les seuls comptes utilisés sont fictifs. Viewer, Editor, cumul des
+  deux groupes et groupe technique ont donné les rôles prévus. Hors
+  groupe, aucun code n’a été émis et les API Grafana ont refusé l’accès.
+  Un passage Editor vers Viewer a conservé le même compte. Le retrait
+  des groupes bloque la reconnexion, une session existante reste active
+  jusqu’à déconnexion ou expiration. Déconnexion OIDC vérifiée.
+- Sur le cluster, les cinq pods de collecte sont démarrés. Les pertes de
+  bail continuent sur le nœud qui héberge le nouveau primaire, le SSO et
+  le serveur de dépôts. À 23 h 35, le point d’écriture est indisponible,
+  l’émetteur public renvoie 503 et Argo CD ne peut plus comparer certains
+  manifests. Distinguer ces constats du test d’authentification isolé.
+- Essai Prometheus 3.17.0 sous macOS arm64 en boucle locale. À vingt fois
+  la cadence prévue, sur 58 cibles fictives, 21 511 séries actives, environ
+  1,09 million d’échantillons, 882 évaluations sans erreur, 325 Mio de RSS
+  maximale et 4,8 Mio de WAL. Cet essai ne mesure ni les cgroups Linux,
+  ni le compactage, ni la rétention réelle. Réservation portée à 320 Mio,
+  plafond maintenu à 512 Mio.
+- Les deux graphes du trafic de l’API ont dépassé le plafond de requête
+  sur six heures synthétiques avec 4 500 compteurs au pas de 60 secondes.
+  Au pas de 120 secondes, les requêtes ont abouti avec un pic de 814 505
+  échantillons par requête. Limiter le nombre de points dans ces graphes
+  et l’explorateur sans augmenter le plafond de Prometheus.
+
+## 2027-01-01 00:24 UTC — Reprise de la supervision
+
+- Après redémarrage et passage des trois VM à 16 Gio de RAM chacune,
+  les trois nœuds sont Ready avec 23 à 28 % de mémoire utilisée. L’API
+  est prête, PostgreSQL annonce trois instances disponibles et la cible
+  d’écriture est prête. L’émetteur OIDC Grafana, les deux API DEV et Site
+  Fédé MAIN renvoient 200. Les cinq collecteurs sont prêts sur `f1c137e`.
+- En laboratoire, la cadence multipliée par 60 avec compactage accéléré
+  a atteint 408 Mio de RSS sur 58 cibles simulées. Les 18 règles passent.
+  Grafana a transmis un pas de 120 s sur les cinq requêtes des panneaux
+  ajustés, pour six heures affichées. Vérifier la charge et la rétention
+  dans le cluster après la création du volume local par GitOps.

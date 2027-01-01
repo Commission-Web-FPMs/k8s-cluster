@@ -364,8 +364,12 @@ def api():
              desc='Zéro si le trafic mesuré ne contient aucun 5xx. Aucun taux sans requête observée.'),
         stat('Fichier de stockage etcd', f'max(apiserver_storage_size_bytes{{{selector}}})', 'bytes',
              color='blue', desc='Taille physique maximale rapportée par les serveurs API. Les copies ne sont pas cumulées.'),
-        graph('Trafic par verbe', f'sum by (verb) ({requests})', 'reqps', legend='{{verb}}', stack=True),
-        graph('Réponses par code HTTP', f'sum by (code) ({requests})', 'reqps', legend='{{code}}', minval=0),
+        # Plus de 4 000 compteurs avant agrégation sur trois API. Un pas
+        # inférieur à la cadence de collecte dépasse le budget sur 6 h.
+        graph('Trafic par verbe', f'sum by (verb) ({requests})', 'reqps', legend='{{verb}}', stack=True,
+              max_points=180, min_step='2m'),
+        graph('Réponses par code HTTP', f'sum by (code) ({requests})', 'reqps', legend='{{code}}', minval=0,
+              max_points=180, min_step='2m'),
         graph('Latence moyenne par ressource',
               f'sum by (resource) (rate(apiserver_request_duration_seconds_sum{{{selector}}}[10m])) / '
               f'(sum by (resource) (rate(apiserver_request_duration_seconds_count{{{selector}}}[10m])) > 0)',

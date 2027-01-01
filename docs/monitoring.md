@@ -16,10 +16,10 @@ Le provisionneur local est déjà installé. La classe `monitoring-local`
 conserve le volume en cas de perte du PVC et attend un premier consommateur.
 Elle utilise la racine générale, sans écrire sur le chemin réservé à
 PostgreSQL. La demande de 6 Gio ne crée pas de quota disque physique.
-Sur les trois nœuds, le contrôle du 31 décembre 2026 à 21 h 45 UTC donnait
-69 à 72 Gio disponibles et moins de 900 Mio de mémoire disponible par nœud.
-Il faut limiter la collecte et son historique, et surveiller le disque de
-l’hôte ainsi que le processus qui stocke les séries.
+Le 1er janvier 2027, après le passage des trois VM à 16 Gio de RAM chacune,
+Metrics Server mesurait entre 23 et 28 % d’utilisation par nœud à 00 h 23 UTC.
+Surveiller le disque de l’hôte et le processus qui stocke les séries, en
+particulier pendant le compactage.
 
 Au premier placement du volume, le planificateur préfère un nœud différent
 du primaire PostgreSQL, du worker Authentik et du serveur de dépôts Argo CD
@@ -72,10 +72,15 @@ Le groupe d’édition prime sur la lecture. Les deux groupes dédiés sont
 initialement vides. Aucun utilisateur n’est réaffecté. Les droits restent
 globaux à l’ensemble de la supervision. Un filtre de dashboard ne cloisonne
 pas les données d’un projet. Réserver ces groupes aux personnes habilitées
-à consulter tout le cluster. Pour retirer un accès, retirer les appartenances
-concernées et vérifier les sessions encore actives. Grafana resynchronise les
-rôles à la connexion, avec 15 minutes d’inactivité et 30 minutes maximum
-pour une session. [Renouveler les identifiants](../manifests/monitoring/credentials/README.md).
+à consulter tout le cluster.
+
+Le retrait du dernier groupe ferme l’accès à la prochaine connexion.
+Une session Grafana déjà ouverte reste valide jusqu’à la déconnexion,
+15 minutes d’inactivité ou 30 minutes au total. Pour un retrait urgent,
+faire révoquer les sessions actives par un opérateur habilité. Une
+modification du groupe dans Authentik ne les révoque pas immédiatement.
+La resynchronisation du rôle intervient à chaque nouvelle connexion.
+[Renouveler les identifiants](../manifests/monitoring/credentials/README.md).
 
 L’accueil donne accès aux 21 tableaux personnalisés. Les vues **Carte Fédé**,
 **Site Fédé**, **CAP** et **Actif** distinguent DEV et MAIN. **Domaines et
@@ -183,8 +188,10 @@ s’exécuter sans `--port` pour tester seulement HTTPS, le refus des accès
 anonymes, le départ PKCE et la découverte du fournisseur. Il ne valide pas
 la connexion d’une personne. Avec le tunnel, attendre la première collecte
 de chaque cible et la mise à jour des compteurs Grafana. Sur ce cluster,
-le script exige la couverture des trois nœuds, les six composants Argo CD,
-les deux composants Authentik et les 19 URL et modules attendus. Un total
+le script exige les huit collecteurs de chaque nœud, les six composants
+Argo CD, les deux composants Authentik et les 19 URL et modules attendus.
+Le premier appel à kube-state-metrics peut encore omettre les pods et les
+déploiements. Le contrôle vérifie leur présence avant de conclure. Un total
 de tableaux supérieur à 21 est possible si des éditeurs en ajoutent. Les
 erreurs de compactage et d’écriture du WAL portent sur toute la durée de
 vie du processus Prometheus. En cas d’erreur, vérifier les compteurs sur
@@ -199,12 +206,19 @@ au rendu de la révision active.
 
 ## Rétention et limites
 
+Les sept pods de supervision demandent 576 Mio au total. Prometheus réserve
+320 Mio sur les 512 Mio de sa limite. Mesurer son usage pendant la collecte,
+une consultation et une compaction avant de réduire ces valeurs.
+
 L’intervalle habituel est de 60 secondes et celui des trois API de
 120 secondes. Les [filtres](../manifests/monitoring/prometheus/config/prometheus.yml)
 limitent les familles, les dimensions et la taille des collectes. Deux requêtes
 peuvent s’exécuter simultanément, avec une limite de 1,5 million d’échantillons
-par requête. Chaque graphique demande au plus 480 points par série. Prometheus
-compresse son journal et supprime les blocs complets les plus anciens au
+par requête. Les graphiques demandent 480 points par série au maximum.
+Pour l’explorateur de métriques et les deux graphiques de trafic de l’API,
+la cible est de 180 points. Les graphiques par verbe et par code HTTP
+utilisent un pas minimal de deux minutes, adapté à la cadence de collecte.
+Prometheus compresse son journal et supprime les blocs complets les plus anciens au
 premier seuil atteint entre 15 jours et 4 Gio. Les blocs ouverts, le WAL et
 le compactage requièrent une marge supplémentaire. Surveiller la croissance
 dans **Supervision** et l’espace physique dans **Volumes et disques**.
