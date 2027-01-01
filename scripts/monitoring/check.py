@@ -185,7 +185,7 @@ class Prometheus:
         return None  # Des séries existent, mais uniquement avec des NaN ou des infinis.
 
 
-def variables_for(board, api):
+def variables_for(board, api, expressions=None):
     variables = {}
     for var in board.get("templating", {}).get("list", []):
         name = var["name"]
@@ -198,7 +198,10 @@ def variables_for(board, api):
             match = LABEL_VALUES.fullmatch(interpolate(query, variables))
             if not match or not datasource(var):
                 raise Invalid(f"variable {name} sans source ou requête label_values")
-            options = api.check(f"{board['uid']}/${name}", lambda: api.labels(*match.groups())) if api else []
+            where = f"{board['uid']}/${name}"
+            if expressions is not None and match[1]:
+                expressions[where] = match[1]
+            options = api.check(where, lambda: api.labels(*match.groups())) if api else []
         elif var["type"] in ("constant", "custom"):
             options = [v.split(" : ")[-1].strip() for v in query.split(",")]
         else:
@@ -214,7 +217,10 @@ def variables_for(board, api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prometheus", help="http://127.0.0.1:PORT du port-forward Prometheus")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prometheus", help="http://127.0.0.1:PORT du port-forward Prometheus")
+    mode.add_argument("--promtool-input", action="store_true",
+                      help="émettre les expressions pour promtool check rules sur l’entrée standard")
     parser.add_argument("--directory", type=Path, default=DASHBOARDS)
     args = parser.parse_args()
     api = None
@@ -224,19 +230,28 @@ def main():
             parser.error("utiliser un port-forward http://127.0.0.1:PORT")
         api = Prometheus(int(match[1]))
     boards = read_dashboards(args.directory)
+    expressions = {} if args.promtool_input else None
     total = 0
     for uid, board in boards.items():
         try:
-            variables = variables_for(board, api)
+            variables = variables_for(board, api, expressions)
             for where, template, instant in targets(board):
                 expr = interpolate(template, variables)
                 total += 1
+                if expressions is not None:
+                    expressions[where] = expr
                 if api:
                     api.check(where, lambda: api.query(expr, instant))
         except Invalid as error:
             raise Invalid(f"{uid} — {error}") from None
     if not total:
         raise Invalid("aucune requête")
+    if expressions is not None:
+        # Règles temporaires pour le parseur de Prometheus, jamais déployées.
+        rules = [{"record": re.sub(r"[^a-zA-Z0-9_]", "_", "test_" + where), "expr": expr}
+                 for where, expr in expressions.items()]
+        print(json.dumps({"groups": [{"name": "dashboards", "rules": rules}]}))
+        return 0
     panels = sum(len(b["panels"]) for b in boards.values())
     print(f"{len(boards)} dashboards, {panels} panneaux et sections, {total} requêtes de panneaux")
     if api:

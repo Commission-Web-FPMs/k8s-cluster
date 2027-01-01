@@ -1,0 +1,45 @@
+name: Monitoring
+on:
+  push:
+    paths:
+      - manifests/kustomization.yaml
+      - manifests/monitoring/**
+      - scripts/monitoring/**
+      - scripts/authentik-theme/compose.yaml
+      - .github/workflows/monitoring.yaml
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check generated dashboards and GitOps boundaries
+        run: |
+          python3 -m venv "$RUNNER_TEMP/monitoring"
+          source "$RUNNER_TEMP/monitoring/bin/activate"
+          python3 -m pip install --only-binary=:all: PyYAML==6.0.5
+          python3 -B scripts/monitoring/render.py --check
+          python3 -B scripts/monitoring/check.py
+          python3 -B scripts/monitoring/tests/gitops.py
+      - name: Validate PromQL and run alert simulations with the deployed Prometheus version
+        shell: bash
+        run: |
+          image=$(awk '$1 == "image:" {print $2}' manifests/monitoring/prometheus/deployment.yaml)
+          [[ "$image" =~ ^quay\.io/prometheus/prometheus:v[0-9.]+@sha256:[0-9a-f]{64}$ ]]
+          promtool_ci() {
+            docker run --rm -i --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev \
+              --cap-drop ALL --workdir /src -v "$GITHUB_WORKSPACE:/src:ro" \
+              --entrypoint /bin/promtool "$image" "$@"
+          }
+          promtool_ci check config --syntax-only manifests/monitoring/prometheus/config/prometheus.yml
+          promtool_ci check rules manifests/monitoring/prometheus/config/alerts.yml
+          python3 -B scripts/monitoring/check.py --promtool-input | promtool_ci check rules
+          promtool_ci test rules scripts/monitoring/tests/alerts.yml
+      - name: Test Grafana SSO and group permissions with disposable identities
+        run: bash scripts/monitoring/tests/oidc/integration.sh

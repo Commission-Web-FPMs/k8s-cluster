@@ -1,0 +1,45 @@
+# Surcharge de scripts/authentik-theme/compose.yaml, qui isole le réseau et PostgreSQL.
+# Tous les chemins relatifs partent du répertoire du premier fichier Compose.
+services:
+  worker:
+    environment:
+      AUTHENTIK_BOOTSTRAP_PASSWORD: ${TEST_BOOTSTRAP:?}
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  server:
+    environment:
+      AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+      AUTHENTIK_WEB__BASE_URL: https://auth.test:9443
+    networks:
+      default:
+        aliases: [auth.test]
+    volumes:
+      - ${TEST_DIR:?}/identity:/grafana:ro
+      - ${TEST_DIR:?}/credentials:/oidc:ro
+      - ${TEST_DIR:?}/tls:/tls:ro
+      - ../monitoring/tests/oidc/verify.py:/tests/oidc.py:ro
+      - ../../manifests/monitoring/dashboards:/tests/dashboards:ro
+  grafana:
+    image: ${TEST_GRAFANA_IMAGE:?}
+    environment:
+      GF_SERVER_PROTOCOL: https
+      GF_SERVER_CERT_FILE: /tls/server.crt
+      GF_SERVER_CERT_KEY: /tls/server.key
+      GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /tls/ca.crt
+      SSL_CERT_FILE: /tls/ca.crt
+    networks:
+      default:
+        aliases: [grafana.test]
+    tmpfs:
+      - /var/lib/grafana:uid=472,gid=472,mode=0700
+    volumes:
+      - ${TEST_DIR:?}/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ${TEST_DIR:?}/credentials:/etc/grafana/credentials:ro
+      - ${TEST_DIR:?}/tls:/tls:ro
+      - ../../manifests/monitoring/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ../../manifests/monitoring/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/comweb.yaml:ro
+      - ../../manifests/monitoring/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "--cacert", "/tls/ca.crt", "https://grafana.test:3000/api/health"]
+      interval: 3s
+      timeout: 5s
+      retries: 40

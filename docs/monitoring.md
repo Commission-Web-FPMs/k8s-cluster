@@ -171,13 +171,46 @@ relu toutes les 30 secondes après propagation de la ConfigMap. Son annotation
 ServerSideApply évite de dupliquer les définitions dans une annotation
 Kubernetes de plus de 256 Kio.
 
+### Tests sans accès au cluster
+
+Le [workflow Monitoring](../.github/workflows/monitoring.yaml) vérifie le
+rendu Kustomize, la séparation des applications, les droits des pods, les
+sondes et les expressions PromQL. Le dernier test démarre PostgreSQL,
+Authentik et Grafana dans un réseau Docker interne sans port publié. Deux
+comptes temporaires sans courriel se connectent en lecture et en édition.
+Le test contrôle aussi l’ajout ultérieur d’un courriel, le refus hors groupe,
+les 21 tableaux et la source Prometheus. Les identifiants sont créés pour
+cet essai, puis supprimés avec l’environnement.
+
+Utiliser PyYAML, kubectl, promtool et Docker Compose. La première commande
+régénère les JSON après une modification des sources. En CI, seul le mode
+`--check` est nécessaire.
+
 ```sh
 python3 -B scripts/monitoring/render.py
 python3 -B scripts/monitoring/render.py --check
 python3 -B scripts/monitoring/check.py
+python3 -B scripts/monitoring/tests/gitops.py
 promtool check config --syntax-only manifests/monitoring/prometheus/config/prometheus.yml
 promtool check rules manifests/monitoring/prometheus/config/alerts.yml
+python3 -B scripts/monitoring/check.py --promtool-input | promtool check rules
 promtool test rules scripts/monitoring/tests/alerts.yml
+bash scripts/monitoring/tests/oidc/integration.sh
+```
+
+### Contrôles sur le cluster
+
+La CI vérifie la structure et la portée des deux SealedSecrets. Après les
+contrôles de contexte, valider leur déchiffrement auprès du contrôleur avant
+de publier une modification. Aucune valeur déchiffrée ne doit sortir du cluster.
+
+```sh
+for f in manifests/monitoring/identity/authentik.sealed.yaml manifests/monitoring/credentials/monitoring.sealed.yaml
+do
+  kubeseal --kubeconfig "$KUBECONFIG" --context comweb-k8s-dev \
+    --controller-namespace sealed-secrets --controller-name sealed-secrets-controller \
+    --validate < "$f" || exit 1
+done
 kubectl --context=comweb-k8s-dev kustomize manifests
 kubectl --context=comweb-k8s-dev apply --dry-run=server -k manifests/monitoring/bootstrap
 kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifests/monitoring/identity

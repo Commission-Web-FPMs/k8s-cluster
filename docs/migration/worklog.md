@@ -527,3 +527,19 @@
   a détecté les trois premiers refus puis les deux suivants. Le nouveau
   contrôle `--require-login` distingue une session effectivement observée
   de la seule disponibilité du formulaire.
+
+## 2027-01-01 00:58 UTC — Vérification des accès et de la collecte
+
+- À 00 h 51 UTC, le nouveau processus Grafana a compté deux connexions
+  OIDC réussies et des requêtes sous session, sans nouvel échec de connexion.
+  Les 19 règles sont évaluées. Les 58 cibles et les 19 sondes répondent.
+  Le total des tableaux atteint bien 21. Le premier calcul prend parfois
+  plusieurs collectes, indépendamment de la période de mise à jour suivante.
+- Le [workflow de supervision](../../.github/workflows/monitoring.yaml)
+  contrôle les rendus et les 452 expressions avec promtool. Sept mutations
+  du rendu et une expression invalide ont été détectées en essai local.
+  Les deux enveloppes ont aussi passé la validation du contrôleur du cluster.
+- Le test de connexion utilise des services et des comptes éphémères.
+  Le client a validé les permissions et l’inventaire des tableaux sur les
+  services natifs isolés. La première exécution Compose revient à la CI.
+  Aucun accès GitHub Actions au cluster ni changement des identités réelles.
