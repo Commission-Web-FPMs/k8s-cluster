@@ -659,3 +659,17 @@
   aux groupes sont identiques avant et après. Les changements antérieurs
   nécessitent une validation distincte. Les contrôles des dix historiques
   Git ne retrouvent aucune des archives privées comparées.
+
+## 2027-01-01 01:40 — Livraison des alertes, identité et services
+
+- Le socle 94cf1aa et le client ntfy bf86c51 sont synchronisés et sains.
+  Les deux Jobs OIDC ont réussi, les six enveloppes sont acceptées et le
+  fournisseur ntfy répond sur son URL de découverte HTTPS. Aucun compte
+  personnel ou droit global ajouté. La [CI du client](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53070096683)
+  vérifie aussi le refus hors groupe et l’annulation transactionnelle.
+- Préparation d’Alertmanager interne et de ntfy derrière OAuth2 Proxy.
+  Les essais isolés ont révélé un nombre JSON traité comme une chaîne
+  dans le modèle ntfy. Après correction, le regroupement, les priorités,
+  le retour à la normale et les deux canaux de secours sont conformes.
+  Raccorder Prometheus après vérification de la route et de l’isolation,
+  puis contrôler la réception effective des deux canaux en production.

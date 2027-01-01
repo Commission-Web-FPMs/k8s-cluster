@@ -9,7 +9,7 @@ L’application Argo CD `root` lit [le socle](../manifests/monitoring/bootstrap/
 depuis `main`. Le namespace `monitoring` exige des pods non privilégiés
 (profil Kubernetes Restricted v1.36). Les communications sont interdites
 par défaut. Les seules exceptions communes concernent la résolution DNS de
-Prometheus, des sondes HTTPS et de Grafana. Le quota borne le nombre de pods,
+Prometheus, des sondes HTTPS, de Grafana, d’Alertmanager et de ntfy. Le quota borne le nombre de pods,
 les réservations et les limites cumulées.
 
 Le provisionneur local est déjà installé. La classe `monitoring-local`
@@ -56,10 +56,11 @@ Ces mesures instantanées servent à Kubernetes. L’historique relève de Prome
 
 ## Accès et tableaux
 
-[Grafana de la Commission](https://grafana.web.magellan.fpms.ac.be/) est le
-seul service de supervision publié. La Gateway existante prend la route après
-la configuration du client confidentiel Authentik. Aucun changement de proxy
-ou de domaine historique. Les services de collecte sont internes.
+[Grafana](https://grafana.web.magellan.fpms.ac.be/) et
+[le sujet ntfy de la Commission](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes)
+utilisent deux clients confidentiels Authentik. Les trois groupes autorisés dans
+Grafana peuvent lire les notifications. Seul Alertmanager peut les publier.
+Les services de collecte et Alertmanager restent internes.
 
 | Groupe Authentik | Accès |
 | --- | --- |
@@ -175,7 +176,11 @@ Kubernetes de plus de 256 Kio.
 
 Le [workflow Monitoring](../.github/workflows/monitoring.yaml) vérifie le
 rendu Kustomize, la séparation des applications, les droits des pods, les
-sondes et les expressions PromQL. Le dernier test démarre PostgreSQL,
+sondes et les expressions PromQL. Un réseau Docker interne permet de tester
+Alertmanager et ntfy avec un serveur SMTP jetable. Vérifier le refus en
+l’absence de STARTTLS, la reprise, le routage de secours, les priorités,
+le rétablissement et la persistance des messages après redémarrage.
+Le dernier test démarre PostgreSQL,
 Authentik et Grafana dans un réseau Docker interne sans port publié. Deux
 comptes temporaires sans courriel se connectent en lecture et en édition.
 Le test contrôle aussi l’ajout ultérieur d’un courriel, le refus hors groupe,
@@ -195,6 +200,7 @@ promtool check config --syntax-only manifests/monitoring/prometheus/config/prome
 promtool check rules manifests/monitoring/prometheus/config/alerts.yml
 python3 -B scripts/monitoring/check.py --promtool-input | promtool check rules
 promtool test rules scripts/monitoring/tests/alerts.yml
+bash scripts/monitoring/tests/delivery/integration.sh
 bash scripts/monitoring/tests/oidc/integration.sh
 ```
 

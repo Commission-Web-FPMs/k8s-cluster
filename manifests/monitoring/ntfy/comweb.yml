@@ -1,0 +1,7 @@
+# Format commun aux notifications du navigateur et au journal ntfy.
+title: >-
+  FPMs · {{ if eq .status "resolved" }}Résolu{{ else if eq .severity "critique" }}Critique{{ else }}Avertissement{{ end }}
+message: >-
+  {{ .alertname }} · {{ .count }} signalement{{ if ne (printf "%v" .count) "1" }}s{{ end }}.
+  {{ if eq .status "resolved" }}Retour à la normale.{{ else }}Ouvrir Grafana pour les détails.{{ end }}
+priority: '{{ if and (eq .status "firing") (eq .severity "critique") }}5{{ else }}2{{ end }}'

@@ -41,5 +41,7 @@ jobs:
           promtool_ci check rules manifests/monitoring/prometheus/config/alerts.yml
           python3 -B scripts/monitoring/check.py --promtool-input | promtool_ci check rules
           promtool_ci test rules scripts/monitoring/tests/alerts.yml
-      - name: Test Grafana SSO and group permissions with disposable identities
+      - name: Test grouped delivery, STARTTLS, recovery and ntfy permissions offline
+        run: bash scripts/monitoring/tests/delivery/integration.sh
+      - name: Test Grafana and ntfy SSO with disposable identities
         run: bash scripts/monitoring/tests/oidc/integration.sh

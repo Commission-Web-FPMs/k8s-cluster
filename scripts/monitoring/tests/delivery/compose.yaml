@@ -1,0 +1,67 @@
+# Aucune publication de port. Les fichiers de test sont créés par integration.sh.
+x-test: &test
+  user: ${DELIVERY_USER:?}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: none}
+
+services:
+  render:
+    <<: *test
+    image: ${INIT_IMAGE:?}
+    working_dir: /etc/alertmanager/access
+    command:
+      - sh
+      - -euc
+      - |
+        umask 077
+        awk -f /etc/alertmanager/templates/render.awk /etc/alertmanager/templates/alertmanager.yml > /run/config/alertmanager.yml
+    volumes:
+      - ${DELIVERY_DIR:?}/addresses:/etc/alertmanager/access:ro
+      - ${DELIVERY_DIR:?}/templates/alertmanager.yml:/etc/alertmanager/templates/alertmanager.yml:ro
+      - ../../../../manifests/monitoring/alertmanager/render.awk:/etc/alertmanager/templates/render.awk:ro
+      - ${DELIVERY_DIR:?}/config:/run/config
+  alertmanager:
+    <<: *test
+    image: ${AM_IMAGE:?}
+    command:
+      - --config.file=/run/config/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --data.retention=72h
+      - --cluster.listen-address=
+      - --web.listen-address=:9093
+      - --enable-feature=receiver-name-in-metrics
+      - --log.level=warn
+    tmpfs:
+      - /alertmanager:mode=1777
+    volumes:
+      - ${DELIVERY_DIR:?}/config:/run/config:ro
+      - ${DELIVERY_DIR:?}/access:/etc/alertmanager/access:ro
+  ntfy:
+    <<: *test
+    image: ${NTFY_IMAGE:?}
+    command: ["serve", "--config", "/etc/ntfy/server.yml"]
+    environment:
+      NTFY_AUTH_USERS: ${LAB_USERS:?}
+      NTFY_AUTH_TOKENS: ${LAB_TOKENS:?}
+      NTFY_WEB_PUSH_PUBLIC_KEY: ${LAB_PUBLIC_KEY:?}
+      NTFY_WEB_PUSH_PRIVATE_KEY: ${LAB_PRIVATE_KEY:?}
+      NTFY_WEB_PUSH_EMAIL_ADDRESS: destinataire@example.invalid
+    volumes:
+      - ${DELIVERY_DIR:?}/server.yml:/etc/ntfy/server.yml:ro
+      - ../../../../manifests/monitoring/ntfy/comweb.yml:/etc/ntfy/templates/comweb.yml:ro
+      - ${DELIVERY_DIR:?}/db:/var/lib/ntfy
+  verify:
+    <<: *test
+    image: python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+    command: ["sleep", "180"]
+    volumes:
+      - ${DELIVERY_DIR:?}/access:/access:ro
+      - ${DELIVERY_DIR:?}/addresses:/addresses:ro
+      - ${DELIVERY_DIR:?}/verify:/verify:ro
+      - ./verify.py:/verify.py:ro
+
+networks:
+  default:
+    internal: true

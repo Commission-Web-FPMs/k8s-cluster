@@ -1,0 +1,61 @@
+server:
+  bindAddress: "0.0.0.0:4180"
+metricsServer: {}
+providers:
+  - id: authentik
+    name: Authentik
+    provider: oidc
+    clientID: ntfy
+    clientSecretFile: /etc/ntfy/oidc-client-secret
+    scope: "openid profile email"
+    skipClaimsFromProfileURL: true
+    allowedGroups:
+      - ntfy-readers
+    code_challenge_method: S256
+    oidcConfig:
+      issuerURL: https://auth.fede.fpms.ac.be/application/o/ntfy/
+      insecureSkipNonce: false
+      insecureSkipIssuerVerification: false
+      insecureAllowUnverifiedEmail: false
+      emailClaim: email
+      groupsClaim: groups
+      audienceClaims: [aud]
+      enabledSigningAlgs: [RS256]
+upstreamConfig:
+  upstreams:
+    - id: ntfy
+      path: '^/(app[.]html|config[.]js|manifest[.]webmanifest|sw[.]js|settings|v1/config|v1/webpush|comweb-alertes(?:/(?:auth|json|sse|raw|ws))?|static/[A-Za-z0-9._/-]+)?$'
+      rewriteTarget: '/$1'
+      uri: http://127.0.0.1:8080
+      passHostHeader: true
+      proxyWebSockets: true
+      flushInterval: 100ms
+      timeout: 5m
+injectRequestHeaders:
+  - name: Authorization
+    preserveRequestValue: false
+    values:
+      - secretSource:
+          fromFile: /etc/ntfy/reader-header
+  - name: Cookie
+  - name: Proxy-Authorization
+  - name: Forwarded
+  - name: X-Forwarded-Host
+  - name: X-Forwarded-Proto
+  - name: X-Forwarded-Port
+  - name: X-Forwarded-Uri
+  - name: X-Forwarded-For
+  - name: X-Real-IP
+  - name: X-Original-URL
+  - name: X-Forwarded-User
+  - name: X-Forwarded-Email
+  - name: X-Forwarded-Groups
+  - name: X-Forwarded-Preferred-Username
+  - name: X-Forwarded-Access-Token
+  - name: X-Auth-Request-User
+  - name: X-Auth-Request-Email
+  - name: X-Auth-Request-Groups
+  - name: X-Auth-Request-Access-Token
+  - name: X-Auth-Request-Redirect
+  - name: X-Auth-Token
+  - name: GAP-Auth

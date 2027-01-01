@@ -75,6 +75,89 @@ def check_secret(sealed, namespace, name, keys):
         assert len(base64.b64decode(value, validate=True)) > 256, "Enveloppe de secret trop courte"
 
 
+def check_delivery(monitoring, route, configs):
+    domain = "ntfy.web.magellan.fpms.ac.be"
+    assert route["hostnames"] == [domain]
+    assert route["parentRefs"] == [{"name": "public", "namespace": "traefik", "sectionName": "http"}]
+    root, *rules = route["rules"]
+    assert root["matches"] == [{"method": "GET", "path": {"type": "Exact", "value": "/"}}]
+    assert not root.get("backendRefs") and root["filters"][0]["requestRedirect"] == {
+        "scheme": "https", "path": {"type": "ReplaceFullPath", "replaceFullPath": "/comweb-alertes"},
+        "statusCode": 302,
+    }
+    allowed = {("GET", "/" + path) for path in (
+        "oauth2/start", "oauth2/callback", "oauth2/sign_out", "app.html", "config.js", "settings",
+        "sw.js", "manifest.webmanifest", "v1/config", "static", "comweb-alertes",
+        "comweb-alertes/auth", "comweb-alertes/json", "comweb-alertes/sse",
+        "comweb-alertes/raw", "comweb-alertes/ws",
+    )}
+    allowed.update({("POST", "/v1/webpush"), ("DELETE", "/v1/webpush")})
+    for rule in rules:
+        assert rule["backendRefs"] == [{"name": "ntfy", "port": 4180}]
+        assert any("Authorization" in f.get("requestHeaderModifier", {}).get("remove", [])
+                   for f in rule["filters"])
+        for match in rule["matches"]:
+            value = match["path"]["value"]
+            allowed.remove((match["method"], value))
+            assert match["path"]["type"] == ("PathPrefix" if value == "/static" else "Exact")
+            if value in {"/comweb-alertes/ws", "/v1/webpush"}:
+                assert match["headers"] == [{"type": "Exact", "name": "Origin", "value": "https://" + domain}]
+    assert not allowed
+
+    for service, peers in (("ntfy", {"traefik": 4180, "alertmanager": 8080, "prometheus": 9090}),
+                           ("alertmanager", {"prometheus": 9093})):
+        policy = monitoring["NetworkPolicy", "monitoring", service]["spec"]
+        assert policy["podSelector"]["matchLabels"] == {"app.kubernetes.io/name": service}
+        for rule in policy["ingress"]:
+            peer, = rule["from"]
+            name = peer["podSelector"]["matchLabels"]["app.kubernetes.io/name"]
+            expected = {"matchLabels": {"kubernetes.io/metadata.name": "traefik"}} if name == "traefik" else None
+            assert peer.get("namespaceSelector") == expected
+            assert rule["ports"] == [{"port": peers.pop(name), "protocol": "TCP"}]
+        assert not peers
+        pod = monitoring["Deployment", "monitoring", service]["spec"]["template"]["spec"]
+        assert all(c["securityContext"]["readOnlyRootFilesystem"]
+                   for c in pod["containers"] + pod.get("initContainers", []))
+        for volume in pod["volumes"]:
+            for source in volume.get("projected", {}).get("sources", []) + [volume]:
+                if "configMap" in source:
+                    assert ("ConfigMap", "monitoring", source["configMap"]["name"]) in monitoring
+    server = yaml.safe_load(configs["server.yml"])
+    containers = monitoring["Deployment", "monitoring", "ntfy"]["spec"]["template"]["spec"]["containers"]
+    proxy_args = next(c["args"] for c in containers if c["name"] == "oauth2-proxy")
+    assert {arg for arg in proxy_args if arg.startswith("--skip-auth-route")} == {
+        "--skip-auth-route=GET=^/manifest[.]webmanifest$",
+        "--skip-auth-route=GET=^/static/images/pwa-(192x192|512x512)[.]png$",
+    }
+    assert server["auth-default-access"] == "deny-all" and not server["upstream-base-url"]
+    assert not server["enable-login"] and not server["enable-signup"]
+    assert server["auth-access"] == ["lecteur:comweb-alertes:ro", "alertmanager:comweb-alertes:wo"]
+    proxy = yaml.safe_load(configs["oauth2-proxy.yaml"])
+    provider, = proxy["providers"]
+    assert provider["allowedGroups"] == ["ntfy-readers"] and provider["code_challenge_method"] == "S256"
+    assert provider["scope"] == "openid profile email" and not provider["oidcConfig"]["insecureSkipNonce"]
+    upstream, = proxy["upstreamConfig"]["upstreams"]
+    assert upstream["uri"] == "http://127.0.0.1:8080"
+    for forbidden in ("/v1/account", "/v1/account/token", "/metrics", "/comweb-alertes/publish", "/autre"):
+        assert not re.match(upstream["path"], forbidden)
+    auth, = [h for h in proxy["injectRequestHeaders"] if h["name"] == "Authorization"]
+    assert not auth["preserveRequestValue"] and auth["values"] == [
+        {"secretSource": {"fromFile": "/etc/ntfy/reader-header"}}]
+    delivery = yaml.safe_load(configs["alertmanager.yml"])
+    assert delivery["global"]["smtp_require_tls"]
+    assert "smtp_auth_password" not in delivery["global"]
+    assert delivery["global"]["smtp_auth_password_file"] == "/etc/alertmanager/access/smtp-password"
+    for receiver in delivery["receivers"]:
+        for hook in receiver.get("webhook_configs", []):
+            assert hook["url"].startswith("http://ntfy:8080/comweb-alertes?template=comweb&")
+            assert hook["send_resolved"] and not hook["http_config"]["follow_redirects"]
+            assert set(hook["payload"]) == {"alertname", "status", "count", "severity"}
+            assert hook["http_config"]["authorization"] == {
+                "type": "Bearer", "credentials_file": "/etc/alertmanager/access/ntfy-token"}
+        for email in receiver.get("email_configs", []):
+            assert email["send_resolved"] and email["to"] == "__SMTP_TO__"
+
+
 def main():
     if not __debug__:
         sys.exit("Exécuter sans optimisation Python")
@@ -103,14 +186,16 @@ def main():
         "alertmanager-delivery": {"smtp-from", "smtp-to", "smtp-password", "ntfy-token"},
     })
 
-    routes = [obj["spec"] for (kind, _, _), obj in monitoring.items() if kind == "HTTPRoute"]
-    assert len(routes) == 1 and routes[0]["hostnames"] == [GRAFANA] and routes[0]["rules"]
-    for rule in routes[0]["rules"]:
+    routes = {name: obj["spec"] for (kind, _, name), obj in monitoring.items() if kind == "HTTPRoute"}
+    assert set(routes) == {"grafana", "ntfy"} and routes["grafana"]["hostnames"] == [GRAFANA]
+    assert routes["grafana"]["rules"]
+    for rule in routes["grafana"]["rules"]:
         assert rule["backendRefs"] == [{"name": "grafana", "port": 3000}]
         assert any("Authorization" in f.get("requestHeaderModifier", {}).get("remove", [])
                    for f in rule["filters"])
     configs = {k: v for (kind, _, _), obj in monitoring.items() if kind == "ConfigMap"
                for k, v in obj["data"].items()}
+    check_delivery(monitoring, routes["ntfy"], configs)
     assert {k: v for k, v in configs.items() if k.endswith(".json")} == {
         f.name: f.read_text() for f in DASHBOARDS.glob("*.json")
     }

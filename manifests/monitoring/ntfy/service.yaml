@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: ntfy}
+  ports:
+    - {name: sso, port: 4180, targetPort: sso}
+    - {name: api, port: 8080, targetPort: api}
+    - {name: metrics, port: 9090, targetPort: metrics}

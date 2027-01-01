@@ -1,0 +1,22 @@
+base-url: https://ntfy.web.magellan.fpms.ac.be
+listen-http: ":8080"
+metrics-listen-http: ":9090"
+enable-metrics: true
+behind-proxy: false
+enable-login: false
+enable-signup: false
+enable-reservations: false
+auth-file: /var/lib/ntfy/auth.db
+auth-default-access: deny-all
+auth-access:
+  - "lecteur:comweb-alertes:ro"
+  - "alertmanager:comweb-alertes:wo"
+cache-file: /var/lib/ntfy/cache.db
+cache-duration: 24h
+template-dir: /etc/ntfy/templates
+web-push-file: /var/lib/ntfy/webpush.db
+web-push-expiry-duration: 24h
+web-push-expiry-warning-duration: 24h
+# Pas de transfert du sujet ni de son historique à une instance ntfy publique.
+upstream-base-url: ""
+log-level: warn

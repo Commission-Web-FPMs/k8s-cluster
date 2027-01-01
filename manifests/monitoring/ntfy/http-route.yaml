@@ -1,0 +1,66 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  parentRefs:
+    - {name: public, namespace: traefik, sectionName: http}
+  hostnames: [ntfy.web.magellan.fpms.ac.be]
+  rules:
+    - matches:
+        - {method: GET, path: {type: Exact, value: /}}
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            path: {type: ReplaceFullPath, replaceFullPath: /comweb-alertes}
+            statusCode: 302
+    # L'API du compte renvoie les jetons du lecteur. N'exposer que les
+    # chemins utiles au navigateur, jamais /v1/account ni /<sujet>/publish.
+    - matches:
+        - {method: GET, path: {type: Exact, value: /oauth2/callback}}
+        - {method: GET, path: {type: Exact, value: /oauth2/start}}
+        - {method: GET, path: {type: Exact, value: /oauth2/sign_out}}
+        - {method: GET, path: {type: Exact, value: /comweb-alertes}}
+        - {method: GET, path: {type: Exact, value: /comweb-alertes/auth}}
+        - {method: GET, path: {type: Exact, value: /comweb-alertes/json}}
+        - {method: GET, path: {type: Exact, value: /comweb-alertes/raw}}
+        - {method: GET, path: {type: Exact, value: /comweb-alertes/sse}}
+      filters: &filters
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: [Authorization, Proxy-Authorization, X-Auth-Request-Redirect, X-Original-URL]
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - {name: Referrer-Policy, value: no-referrer}
+              - {name: X-Content-Type-Options, value: nosniff}
+              - {name: Strict-Transport-Security, value: max-age=31536000}
+      backendRefs: &proxy
+        - {name: ntfy, port: 4180}
+    - matches:
+        - {method: GET, path: {type: Exact, value: /app.html}}
+        - {method: GET, path: {type: Exact, value: /settings}}
+        - {method: GET, path: {type: Exact, value: /sw.js}}
+        - {method: GET, path: {type: Exact, value: /config.js}}
+        - {method: GET, path: {type: Exact, value: /manifest.webmanifest}}
+        - {method: GET, path: {type: Exact, value: /v1/config}}
+        - {method: GET, path: {type: PathPrefix, value: /static}}
+      filters: *filters
+      backendRefs: *proxy
+    - matches:
+        - method: GET
+          path: {type: Exact, value: /comweb-alertes/ws}
+          headers: &origin
+            - {type: Exact, name: Origin, value: "https://ntfy.web.magellan.fpms.ac.be"}
+        - method: POST
+          path: {type: Exact, value: /v1/webpush}
+          headers: *origin
+        - method: DELETE
+          path: {type: Exact, value: /v1/webpush}
+          headers: *origin
+      filters: *filters
+      backendRefs: *proxy

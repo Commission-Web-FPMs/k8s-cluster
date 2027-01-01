@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: alertmanager}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: alertmanager}
+      annotations:
+        comweb.fpms.ac.be/credentials-revision: "1"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: config
+          image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command: [/bin/sh, -eu, -c]
+          args:
+            - |
+              umask 077
+              cd /etc/alertmanager/access
+              awk -f /etc/alertmanager/templates/render.awk /etc/alertmanager/templates/alertmanager.yml > /run/config/alertmanager.yml
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {cpu: 100m, memory: 32Mi}
+          volumeMounts:
+            - {name: templates, mountPath: /etc/alertmanager/templates, readOnly: true}
+            - {name: addresses, mountPath: /etc/alertmanager/access, readOnly: true}
+            - {name: config, mountPath: /run/config}
+      containers:
+        - name: alertmanager
+          image: quay.io/prometheus/alertmanager:v0.35.1@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09
+          args:
+            - --config.file=/run/config/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --data.retention=72h
+            - --cluster.listen-address=
+            - --web.listen-address=:9093
+            - --enable-feature=receiver-name-in-metrics
+            - --log.level=warn
+          securityContext: *restricted
+          ports:
+            - {name: web, containerPort: 9093}
+          readinessProbe:
+            httpGet: {path: /-/ready, port: web}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /-/healthy, port: web}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {cpu: 300m, memory: 128Mi}
+          volumeMounts:
+            - {name: config, mountPath: /run/config, readOnly: true}
+            - {name: access, mountPath: /etc/alertmanager/access, readOnly: true}
+            - {name: data, mountPath: /alertmanager}
+      volumes:
+        - name: templates
+          configMap: {name: alertmanager-config}
+        - name: config
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: addresses
+          secret:
+            secretName: alertmanager-delivery
+            defaultMode: 0440
+            items:
+              - {key: smtp-from, path: smtp-from}
+              - {key: smtp-to, path: smtp-to}
+        - name: access
+          secret:
+            secretName: alertmanager-delivery
+            defaultMode: 0440
+            items:
+              - {key: smtp-password, path: smtp-password}
+              - {key: ntfy-token, path: ntfy-token}
+        - name: data
+          persistentVolumeClaim: {claimName: alertmanager}

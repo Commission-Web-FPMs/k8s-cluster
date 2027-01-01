@@ -1,0 +1,76 @@
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: smtp.gmail.com:587
+  smtp_require_tls: true
+  smtp_from: '__SMTP_FROM__'
+  smtp_auth_username: '__SMTP_FROM__'
+  smtp_auth_password_file: /etc/alertmanager/access/smtp-password
+
+# Un incident par règle et niveau. Une mise à jour du groupe ne produit pas
+# un courriel par pod. Les alertes sans niveau restent visibles sur ntfy.
+route:
+  receiver: ntfy
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 1m
+  repeat_interval: 12h
+  routes:
+    # Un abandon définitif est annoncé par le seul autre canal. Les deux
+    # récepteurs de secours sont exclus du calcul de cette alerte.
+    - matchers: ['alertname="EchecNotification"', 'integration="webhook"']
+      receiver: mail-secours
+      group_wait: 5s
+      repeat_interval: 4h
+    - matchers: ['alertname="EchecNotification"', 'integration="email"']
+      receiver: ntfy-secours
+      group_wait: 5s
+      repeat_interval: 4h
+    - matchers: ['severity="critique"']
+      receiver: ntfy-et-mail
+      group_wait: 5s
+      repeat_interval: 4h
+
+receivers:
+  - name: ntfy
+    webhook_configs:
+      - &push
+        url: http://ntfy:8080/comweb-alertes?template=comweb&click=https%3A%2F%2Fgrafana.web.magellan.fpms.ac.be%2Fd%2Fcomweb-alerts
+        http_config:
+          follow_redirects: false
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/access/ntfy-token
+        send_resolved: true
+        timeout: 10s
+        # Aucun libellé de pod, adresse, résumé ou URL interne dans le push.
+        payload:
+          alertname: '{{ .GroupLabels.alertname }}'
+          status: '{{ .Status }}'
+          severity: '{{ .GroupLabels.severity }}'
+          count: '{{ len .Alerts }}'
+  - name: ntfy-et-mail
+    webhook_configs: [*push]
+    email_configs: &mail
+      - to: '__SMTP_TO__'
+        send_resolved: true
+        headers:
+          Subject: '[FPMs] {{ if eq .Status "resolved" }}Résolu{{ else }}Critique{{ end }} · {{ .GroupLabels.alertname }}'
+          X-FPMs-Rule: '{{ .GroupLabels.alertname }}'
+          X-FPMs-Status: '{{ .Status }}'
+        html: ''
+        text: |-
+          Commission Web FPMs · {{ .GroupLabels.alertname }}
+          {{ if eq .Status "resolved" -}}
+          Retour à la normale pour le groupe d’alertes.
+          {{- else -}}
+          Incident critique. Le groupe compte {{ len .Alerts.Firing }} alerte(s) en cours.
+          {{- end }}
+          {{ range .Alerts -}}
+          {{ if eq .Status "resolved" }}Rétabli{{ else }}En cours{{ end }} — {{ .Annotations.summary }}
+          {{ end }}
+          Consulter le suivi protégé par Authentik
+          https://grafana.web.magellan.fpms.ac.be/d/comweb-alerts
+  - name: mail-secours
+    email_configs: *mail
+  - name: ntfy-secours
+    webhook_configs: [*push]

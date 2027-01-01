@@ -13,3 +13,5 @@ resources:
   - exporters/
   - prometheus/
   - grafana/
+  - ntfy/
+  - alertmanager/

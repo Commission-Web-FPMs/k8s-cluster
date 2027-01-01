@@ -49,3 +49,14 @@ modules:
       <<: *https
       body_size_limit: 64KB
       fail_if_body_json_not_matches_cel: 'body.issuer == "https://auth.fede.fpms.ac.be/application/o/grafana/"'
+  https_ntfy_auth:
+    prober: http
+    timeout: 8s
+    http:
+      <<: *https
+      valid_status_codes: [302]
+      body_size_limit: 64KB
+      fail_if_header_not_matches:
+        - header: Location
+          regexp: '^https://auth\.fede\.fpms\.ac\.be/application/o/authorize/\?.*client_id=ntfy(&|$)'
+          allow_missing: false

@@ -1,0 +1,134 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app.kubernetes.io/name: ntfy}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: ntfy}
+      annotations:
+        comweb.fpms.ac.be/credentials-revision: "1"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: ntfy
+          image: docker.io/binwiederhier/ntfy:v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90
+          args: [serve, --config, /etc/ntfy/server.yml]
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - name: NTFY_AUTH_USERS
+              valueFrom:
+                secretKeyRef: {name: ntfy-service, key: auth-users}
+            - name: NTFY_AUTH_TOKENS
+              valueFrom:
+                secretKeyRef: {name: ntfy-service, key: auth-tokens}
+            - name: NTFY_WEB_PUSH_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef: {name: ntfy-service, key: web-push-public-key}
+            - name: NTFY_WEB_PUSH_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef: {name: ntfy-service, key: web-push-private-key}
+            - name: NTFY_WEB_PUSH_EMAIL_ADDRESS
+              valueFrom:
+                secretKeyRef: {name: ntfy-service, key: web-push-email-address}
+          ports:
+            - {name: api, containerPort: 8080}
+            - {name: metrics, containerPort: 9090}
+          readinessProbe:
+            httpGet: {path: /v1/health, port: api}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /v1/health, port: api}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 350m, memory: 160Mi}
+          volumeMounts:
+            - {name: server, mountPath: /etc/ntfy, readOnly: true}
+            - {name: data, mountPath: /var/lib/ntfy}
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+          args:
+            - --alpha-config=/etc/ntfy/oauth2-proxy.yaml
+            - --redirect-url=https://ntfy.web.magellan.fpms.ac.be/oauth2/callback
+            - --email-domain=ntfy.invalid
+            - --cookie-name=__Host-ntfy
+            - --cookie-secret-file=/etc/ntfy/cookie-secret
+            - --cookie-path=/
+            - --cookie-expire=5m
+            - --cookie-refresh=0
+            - --cookie-secure=true
+            - --cookie-httponly=true
+            - --cookie-samesite=lax
+            - --cookie-csrf-expire=5m
+            - --session-cookie-minimal=true
+            - --skip-provider-button=true
+            # Le navigateur peut télécharger ces trois ressources fixes sans cookie.
+            - '--skip-auth-route=GET=^/manifest[.]webmanifest$'
+            - '--skip-auth-route=GET=^/static/images/pwa-(192x192|512x512)[.]png$'
+            - --reverse-proxy=false
+            - --skip-jwt-bearer-tokens=false
+            - --skip-auth-preflight=false
+            - --request-logging=false
+            - --auth-logging=false
+            - --standard-logging=false
+            - --silence-ping-logging=true
+          securityContext: *restricted
+          ports:
+            - {name: sso, containerPort: 4180}
+          readinessProbe:
+            httpGet: {path: /ready, port: sso}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /ping, port: sso}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 15m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 96Mi}
+          volumeMounts:
+            - {name: proxy, mountPath: /etc/ntfy, readOnly: true}
+      volumes:
+        - name: server
+          configMap:
+            name: ntfy-server
+            items:
+              - {key: server.yml, path: server.yml}
+              - {key: comweb.yml, path: templates/comweb.yml}
+        - name: proxy
+          projected:
+            defaultMode: 0440
+            sources:
+              - configMap:
+                  name: ntfy-proxy
+              - secret:
+                  name: ntfy-authentik
+                  items:
+                    - {key: client-secret, path: oidc-client-secret}
+                    - {key: cookie-secret, path: cookie-secret}
+                    - {key: reader-header, path: reader-header}
+        - name: data
+          persistentVolumeClaim: {claimName: ntfy}
