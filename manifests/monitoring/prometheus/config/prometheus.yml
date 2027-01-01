@@ -20,6 +20,19 @@ global:
 rule_files:
   - /etc/prometheus/config/alerts.yml
 
+alerting:
+  # Une panne du trajet vers Alertmanager reste visible dans Grafana sans
+  # réalimenter cette même file. EchecNotification emprunte l'autre canal.
+  alert_relabel_configs:
+    - source_labels: [alertname]
+      regex: 'AlertmanagerIndisponible|TransmissionAlertesPerdue'
+      action: drop
+  alertmanagers:
+    - api_version: v2
+      follow_redirects: false
+      static_configs:
+        - targets: ['alertmanager:9093']
+
 scrape_configs:
   # Chaque contrôleur k0s sert son propre compteur. Le service répartirait
   # les requêtes entre plusieurs compteurs derrière une même série.
@@ -311,8 +324,29 @@ scrape_configs:
         regex: "prometheus_(tsdb_(head_series|head_chunks|storage_blocks_bytes|wal_storage_size_bytes|head_samples_appended_total|\
           head_chunks_storage_size_bytes|compactions_failed_total|retention_limit_(bytes|seconds)|lowest_timestamp_seconds|\
           wal_writes_failed_total|size_retentions_total|time_retentions_total)|config_last_reload_successful|engine_queries|\
+          notifications_(alertmanagers_discovered|queue_(capacity|length)|(sent|errors|dropped)_total)|\
           target_scrapes_(exceeded_(sample|body_size)_limit_total|sample_duplicate_timestamp_total))|\
           process_(resident_memory_bytes|cpu_seconds_total|start_time_seconds)|go_memstats_heap_alloc_bytes"
+        action: keep
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ['alertmanager:9093']
+    follow_redirects: false
+    metric_relabel_configs:
+      # Alertmanager initialise aussi les compteurs des intégrations inutilisées.
+      - source_labels: [__name__, integration]
+        regex: 'alertmanager_(alerts|config_last_reload_successful);|alertmanager_notification(s|_requests)(_failed)?_total;(email|webhook)'
+        action: keep
+
+  - job_name: ntfy
+    static_configs:
+      - targets: ['ntfy:9090']
+    follow_redirects: false
+    metric_relabel_configs:
+      # Mesures globales uniquement, sans sujets ni abonnés.
+      - source_labels: [__name__]
+        regex: 'ntfy_messages_(published_(success|failure)|cached_total)'
         action: keep
 
   - job_name: grafana
@@ -374,6 +408,8 @@ scrape_configs:
         labels: {namespace: monitoring, endpoint: web, module: https_grafana_health}
       - targets: ['https://grafana.web.magellan.fpms.ac.be/api/search?limit=1']
         labels: {namespace: monitoring, endpoint: access, module: https_401}
+      - targets: ['https://ntfy.web.magellan.fpms.ac.be/comweb-alertes']
+        labels: {namespace: monitoring, endpoint: ntfy, module: https_ntfy_auth}
     relabel_configs:
       - {source_labels: [module], target_label: __param_module}
       - {source_labels: [__address__], target_label: __param_target}

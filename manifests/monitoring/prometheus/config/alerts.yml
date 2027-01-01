@@ -1,10 +1,11 @@
-# Les alertes restent locales. Les visualiser dans le tableau comweb-alerts.
+# Le tableau comweb-alerts regroupe les incidents et l'état de la diffusion.
 groups:
   - name: disponibilite
     interval: 1m
     rules:
       - alert: CibleInjoignable
-        expr: up == 0
+        # La règle dédiée à Alertmanager vérifie aussi la découverte et la configuration.
+        expr: up{job!="alertmanager"} == 0
         for: 5m
         labels: {severity: critique}
         annotations:
@@ -13,8 +14,8 @@ groups:
         # Si aucune série ne subsiste, count ne renvoie rien. Les deux
         # branches restent sans label pour ne produire qu'une seule alerte.
         expr: |
-          (count(count by (job) (up)) or vector(0)) < 17
-          or (count(up{job="blackbox"}) or vector(0)) < 19
+          (count(count by (job) (up)) or vector(0)) < 19
+          or (count(up{job="blackbox"}) or vector(0)) < 20
         for: 5m
         labels: {severity: avertissement}
         annotations:
@@ -91,6 +92,43 @@ groups:
         labels: {severity: critique}
         annotations:
           summary: "Vérifier le primaire CNPG et ses deux réplicas."
+  - name: diffusion
+    interval: 1m
+    rules:
+      - alert: AlertmanagerIndisponible
+        expr: |
+          min(up{job="alertmanager"}) == 0
+          or (
+            max(up{job="prometheus"}) == 1
+            unless (
+              max(prometheus_notifications_alertmanagers_discovered{job="prometheus"}) == 1
+              and min(alertmanager_config_last_reload_successful{job="alertmanager"}) == 1
+            )
+          )
+        for: 5m
+        labels: {severity: critique}
+        annotations:
+          summary: "Vérifier la découverte, la disponibilité et la configuration d’Alertmanager."
+      - alert: TransmissionAlertesPerdue
+        # Une erreur suivie d'une reprise ne suffit pas à établir une perte.
+        expr: sum(increase(prometheus_notifications_dropped_total{job="prometheus"}[10m])) > 0
+        for: 2m
+        labels: {severity: critique}
+        annotations:
+          summary: "Prometheus a abandonné au moins une alerte destinée à Alertmanager dans les dix dernières minutes."
+      - alert: EchecNotification
+        # Compter les abandons définitifs et non les tentatives individuelles.
+        # Exclure les deux destinataires de secours pour ne jamais boucler.
+        expr: |
+          sum by (integration) (
+            increase(alertmanager_notifications_failed_total{
+              job="alertmanager", receiver_name=~"ntfy|ntfy-et-mail", integration=~"email|webhook"
+            }[10m])
+          ) > 0
+        for: 2m
+        labels: {severity: critique}
+        annotations:
+          summary: "Alertmanager a abandonné au moins une notification sur {{ $labels.integration }} dans les dix dernières minutes."
   - name: ressources
     interval: 1m
     rules:

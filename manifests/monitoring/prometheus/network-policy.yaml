@@ -27,6 +27,15 @@ spec:
       ports: [{port: 3000}]
     - to:
         - podSelector:
+            matchLabels: {app.kubernetes.io/name: alertmanager}
+      ports: [{port: 9093}]
+    # Port de métriques uniquement. Seul Alertmanager publie sur ntfy.
+    - to:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: ntfy}
+      ports: [{port: 9090}]
+    - to:
+        - podSelector:
             matchLabels: {app.kubernetes.io/name: kube-state-metrics}
       ports: [{port: 8080}]
     - to:

@@ -92,8 +92,9 @@ La resynchronisation du rôle intervient à chaque nouvelle connexion.
 
 L’accueil donne accès aux 21 tableaux personnalisés. Les vues **Carte Fédé**,
 **Site Fédé**, **CAP** et **Actif** distinguent DEV et MAIN. **Domaines et
-certificats** suit 19 points de contrôle sans envoyer d’identifiants. Les
-redirections sont refusées. Les contrôles des API publiques de santé, de
+certificats** suit 20 points de contrôle sans envoyer d’identifiants. La sonde
+ntfy exige une redirection vers le client Authentik prévu. Aucune redirection
+n’est suivie. Les contrôles des API publiques de santé, de
 la base interne de Grafana et de l’émetteur OIDC vérifient aussi le contenu
 JSON. Un 401 attendu vérifie la barrière de recette ou le refus d’accès à
 la recherche Grafana, sans lire les données derrière celle-ci.
@@ -111,7 +112,7 @@ Les panneaux de volume des applications affichent les PVC déclarés par les
 pods en cours d’exécution ou en attente. Un ancien volume encore lié
 reste visible dans **Volumes et disques**.
 
-Les [19 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
+Les [22 règles Prometheus](../manifests/monitoring/prometheus/config/alerts.yml)
 signalent entre autres les sondes en échec, les certificats arrivant à échéance,
 les écarts de déploiement, la pression mémoire et les incidents de réplication.
 Une disparition partielle de cibles reste visible même quand le collecteur
@@ -123,8 +124,41 @@ La règle `RefusOIDCGrafana` signale trois refus de connexion OIDC en dix
 minutes au retour dans Grafana. Elle ne voit pas un refus en amont par
 Authentik. Après une coupure de collecte sans redémarrage de Grafana, le
 premier compteur sert de nouvelle référence. Les refus pendant la coupure
-peuvent donc manquer. Les règles ne déclenchent aucun envoi externe. Si Prometheus
-s’arrête, ses propres règles cessent aussi d’être évaluées.
+peuvent donc manquer.
+
+## Recevoir les alertes
+
+Ouvrir [comweb-alertes](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes)
+avec Authentik. S’abonner au sujet dans l’application web, autoriser les
+notifications dans ce navigateur et activer Web Push dans les réglages.
+Le [tableau Alertes et contrôles](https://grafana.web.magellan.fpms.ac.be/d/comweb-alerts)
+donne accès aux incidents en cours et aux compteurs de diffusion.
+
+| Événement | ntfy | Boîte technique | Attente de regroupement | Rappel |
+| --- | --- | --- | --- | --- |
+| Critique | Priorité 5 | Oui | 5 s | 4 h |
+| Avertissement | Priorité 2 | Non | 30 s | 12 h |
+| Rétablissement | Priorité 2 | Pour les critiques | Mise à jour du groupe | Aucun |
+
+Une règle doit d’abord franchir la durée prévue par Prometheus. Alertmanager
+regroupe ensuite par nom et gravité. Il révise le groupe toutes les minutes.
+La notification ntfy ne contient que la règle, le nombre de signalements,
+l’état et un lien vers Grafana. Le message envoyé à l’alias de supervision
+inclut les résumés. L’envoi utilise le relais de la Commission avec STARTTLS
+obligatoire. Les destinataires ne sont pas dérivés des comptes Authentik.
+Si les tentatives d’un canal sont épuisées, `EchecNotification` avertit par
+l’autre canal. La règle ignore les deux récepteurs de secours.
+
+`AlertmanagerIndisponible` et `TransmissionAlertesPerdue` restent visibles
+uniquement dans Grafana car leur propre chemin de diffusion est en cause.
+Si Prometheus s’arrête, ses règles cessent d’être évaluées. La
+[sonde GitHub Actions](../.github/workflows/monitoring-external.yaml) lance
+quatre contrôles HTTPS depuis l’extérieur du cluster tous les quarts d’heure
+et à la demande. Elle dispose uniquement de l’accès en lecture au dépôt.
+En cas d’échec, la [notification GitHub](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
+dépend des préférences du compte chargé de la planification. Elle ne teste
+ni le SMTP ni la réception dans une boîte. Une panne totale du cluster
+interrompt les envois locaux par les deux canaux.
 
 ## Déploiement et exploitation
 
@@ -225,7 +259,7 @@ kubectl --context=comweb-k8s-dev apply --server-side --dry-run=server -k manifes
 
 Effectuer les contrôles de contexte ci-dessus dans chaque terminal. Après
 réconciliation, vérifier les trois applications, le hook dans l’historique
-de l’opération et les 17 collecteurs. N’ouvrir le tunnel que sur localhost.
+de l’opération et les 19 collecteurs. N’ouvrir le tunnel que sur localhost.
 
 ```sh
 kubectl --context=comweb-k8s-dev -n argocd get application root monitoring-identity monitoring
@@ -244,7 +278,7 @@ anonymes, le départ PKCE et la découverte du fournisseur. Il ne valide pas
 la connexion d’une personne. Avec le tunnel, attendre la première collecte
 de chaque cible et la mise à jour des compteurs Grafana. Sur ce cluster,
 le script exige les huit collecteurs de chaque nœud, les six composants
-Argo CD, les deux composants Authentik et les 19 URL et modules attendus.
+Argo CD, les deux composants Authentik et les 20 URL et modules attendus.
 Le premier appel à kube-state-metrics peut encore omettre les pods et les
 déploiements. Le contrôle vérifie leur présence avant de conclure. Le
 compteur de tableaux peut rester nul pendant le démarrage. Après son premier

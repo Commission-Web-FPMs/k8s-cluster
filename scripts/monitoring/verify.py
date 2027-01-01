@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vérifier l'accès public à Grafana et, par tunnel local, la collecte réelle.
+"""Vérifier les accès HTTPS à Grafana et ntfy, puis la collecte et Alertmanager par tunnel local.
 
 Aucun identifiant. Les cookies, URL de connexion et réponses ne sont ni
 affichés ni conservés. Les contrôles OIDC s'arrêtent au formulaire Authentik.
@@ -18,8 +18,12 @@ from check import DASHBOARDS, Invalid, Prometheus, read_dashboards
 
 
 GRAFANA = "grafana.web.magellan.fpms.ac.be"
+NTFY = "ntfy.web.magellan.fpms.ac.be"
+TOPIC = "/comweb-alertes"
 AUTHENTIK = "auth.fede.fpms.ac.be"
 ISSUER = f"https://{AUTHENTIK}/application/o/grafana/"
+ALERT_RULES = DASHBOARDS.parent / "prometheus/config/alerts.yml"
+STATIC_TARGETS = {"alertmanager": "alertmanager:9093", "ntfy": "ntfy:9090"}
 
 
 def expected_probes():
@@ -31,6 +35,7 @@ def expected_probes():
         ("argocd", "web"): (f"https://argocd.{domain}/healthz", "https_200"),
         ("monitoring", "web"): (f"https://{GRAFANA}/api/health", "https_grafana_health"),
         ("monitoring", "access"): (f"https://{GRAFANA}/api/search?limit=1", "https_401"),
+        ("monitoring", "ntfy"): (f"https://{NTFY}{TOPIC}", "https_ntfy_auth"),
     }
     for env in ("develop", "main"):
         probes[f"site-fede-{env}", "web"] = (f"https://fede-{env}.{domain}/", "https_200")
@@ -57,7 +62,7 @@ NODE_JOBS = {"apiserver", "kubelet", "kubelet-resource", "kubelet-probes",
 MINIMUM = {**{job: 3 for job in NODE_JOBS}, "blackbox": PROBES,
            **{job: len(parts) for job, parts in COMPONENTS.items()}, "cnpg": 3, "coredns": 2,
            "kube-state-metrics": 1, "cnpg-operator": 1, "sealed-secrets": 1,
-           "grafana": 1, "prometheus": 1}
+           "grafana": 1, "prometheus": 1, **{job: 1 for job in STATIC_TARGETS}}
 
 
 def require(condition, reason):
@@ -72,9 +77,67 @@ def request(host, path, expected=(200,)):
         response = conn.getresponse()
         require(response.status in expected,
                 f"{host}{path.partition('?')[0]} a répondu HTTP {response.status}")
-        return response.headers, response.read(500_000)
+        return response.headers, response.read(500_000) if response.status == 200 else b""
     finally:
         conn.close()
+
+
+def verify_redirect(headers, client, callback):
+    locations = headers.get_all("Location", [])
+    require(len(locations) == 1, f"Redirection OIDC absente ou ambiguë pour {client}")
+    target = urlsplit(locations[0])
+    require(target.scheme == "https" and target.netloc == AUTHENTIK
+            and target.path == "/application/o/authorize/" and not target.fragment,
+            f"Destination OIDC inattendue pour {client}")
+    params = parse_qs(target.query, keep_blank_values=True)
+    for key, value in (("response_type", "code"), ("client_id", client),
+                       ("redirect_uri", callback), ("code_challenge_method", "S256")):
+        require(params.get(key) == [value], f"Paramètre {key} incorrect pour {client}")
+    state, challenge = params.get("state", []), params.get("code_challenge", [])
+    require(len(state) == len(challenge) == 1 and state[0]
+            and re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge[0]), f"État ou PKCE incorrect pour {client}")
+    scope = params.get("scope", [])
+    require(len(scope) == 1 and "openid" in scope[0].split(), f"Scope OIDC absent pour {client}")
+    require(set(scope[0].split()) == {"openid", "profile", "email"}, f"Scopes OIDC incorrects pour {client}")
+    if client == "ntfy":
+        require(len(params.get("nonce", [])) == 1 and params["nonce"][0], "Nonce OIDC ntfy absent")
+    return target
+
+
+def verify_discovery(client):
+    base = f"/application/o/{client}/"
+    issuer = f"https://{AUTHENTIK}{base}"
+    discovery = json.loads(request(AUTHENTIK, base + ".well-known/openid-configuration")[1])
+    require(discovery["issuer"] == issuer and discovery["jwks_uri"] == issuer + "jwks/",
+            f"Émetteur OIDC ou URL des clés incorrecte pour {client}")
+    require(discovery["end_session_endpoint"] == issuer + "end-session/"
+            and "S256" in discovery["code_challenge_methods_supported"],
+            f"Déconnexion OIDC ou prise en charge de PKCE incorrecte pour {client}")
+    for key, path in (("authorization_endpoint", "authorize"), ("token_endpoint", "token"),
+                      ("userinfo_endpoint", "userinfo")):
+        require(discovery[key] == f"https://{AUTHENTIK}/application/o/{path}/", f"URL incorrecte pour {key}")
+    keys = json.loads(request(AUTHENTIK, base + "jwks/")[1])["keys"]
+    require(all("d" not in key for key in keys)
+            and any(key.get("use", "sig") == "sig" and key.get("kid") and key.get("kty") == "RSA"
+                    and key.get("n") and key.get("e") for key in keys),
+            f"Jeu de clés publiques incorrect pour {client}")
+
+
+def verify_ntfy_redirect(path):
+    headers, _ = request(NTFY, path, (302,))
+    verify_redirect(headers, "ntfy", f"https://{NTFY}/oauth2/callback")
+
+
+def verify_ntfy():
+    headers, _ = request(NTFY, "/", (302,))
+    require(headers.get("Location") in (f"https://{NTFY}{TOPIC}", f"https://{NTFY}:443{TOPIC}"),
+            "La racine ne pointe pas vers le sujet")
+    for path in (TOPIC, TOPIC + "/json?poll=1"):
+        verify_ntfy_redirect(path)
+    for path in ("/v1/account", "/v1/account/token", "/metrics", "/v1/health", "/api/v2/status"):
+        request(NTFY, path, (404,))
+    verify_discovery("ntfy")
+    print("Accès anonymes au sujet ntfy et à son flux JSON redirigés vers Authentik avec PKCE S256")
 
 
 def verify_https():
@@ -97,16 +160,7 @@ def verify_https():
     print("Grafana accessible en HTTPS, accès anonymes aux données refusés")
 
     headers, _ = request(GRAFANA, "/login/generic_oauth", (302, 303, 307))
-    target = urlsplit(headers["Location"])
-    require(target.scheme == "https" and target.netloc == AUTHENTIK
-            and target.path == "/application/o/authorize/", "Destination OIDC inattendue")
-    params = parse_qs(target.query)
-    for key, value in (("response_type", "code"), ("client_id", "grafana"),
-                       ("redirect_uri", f"https://{GRAFANA}/login/generic_oauth"),
-                       ("code_challenge_method", "S256")):
-        require(params[key] == [value], f"Paramètre OIDC incorrect pour {key}")
-    require(params["state"] and len(params["code_challenge"][0]) == 43, "État ou PKCE absent")
-    require(set(params["scope"][0].split()) == {"openid", "profile", "email"}, "Scopes incorrects")
+    target = verify_redirect(headers, "grafana", f"https://{GRAFANA}/login/generic_oauth")
     cookies = SimpleCookie()
     for value in headers.get_all("Set-Cookie", []):
         cookies.load(value)
@@ -119,21 +173,9 @@ def verify_https():
     flow = urlsplit(headers["Location"])
     require((flow.scheme, flow.netloc) in (("", ""), ("https", AUTHENTIK))
             and flow.path.startswith("/if/flow/"), "Parcours Authentik inattendu")
-    discovery = json.loads(request(AUTHENTIK, "/application/o/grafana/.well-known/openid-configuration")[1])
-    require(discovery["issuer"] == ISSUER and discovery["jwks_uri"] == ISSUER + "jwks/",
-            "Émetteur OIDC ou URL des clés incorrecte")
-    require(discovery["end_session_endpoint"] == ISSUER + "end-session/"
-            and "S256" in discovery["code_challenge_methods_supported"],
-            "Déconnexion OIDC ou prise en charge de PKCE incorrecte")
-    for key, path in (("authorization_endpoint", "authorize"), ("token_endpoint", "token"),
-                      ("userinfo_endpoint", "userinfo")):
-        require(discovery[key] == f"https://{AUTHENTIK}/application/o/{path}/", f"URL incorrecte pour {key}")
-    keys = json.loads(request(AUTHENTIK, "/application/o/grafana/jwks/")[1])["keys"]
-    require(all("d" not in key for key in keys)
-            and any(key.get("use", "sig") == "sig" and key.get("kid") and key.get("kty") == "RSA"
-                    and key.get("n") and key.get("e") for key in keys),
-            "Jeu de clés publiques incorrect")
-    print("Authentik accessible, découverte OIDC et redirection PKCE S256 vérifiées sans session")
+    verify_discovery("grafana")
+    print("Authentik accessible, découverte OIDC et redirection PKCE S256 de Grafana vérifiées sans session")
+    verify_ntfy()
 
 
 def verify_inventory(targets):
@@ -141,8 +183,12 @@ def verify_inventory(targets):
     missing = Counter(t["scrapePool"] for t in targets if t["health"] != "up")
     print(f"{len(jobs)} collecteurs, {len(targets)} cibles, {sum(missing.values())} indisponibles")
     require(not missing, "Cibles indisponibles dans " + ", ".join(sorted(missing)))
+    require(jobs.keys() <= MINIMUM.keys(), "Collecteur absent de l’inventaire attendu")
     for job, minimum in MINIMUM.items():
         require(jobs[job] >= minimum, f"Inventaire incomplet pour {job} ({jobs[job]}/{minimum})")
+    for job, address in STATIC_TARGETS.items():
+        sources = [(t["labels"].get("instance"), t.get("scrapeUrl")) for t in targets if t["scrapePool"] == job]
+        require(sources == [(address, f"http://{address}/metrics")], f"Cible statique incorrecte pour {job}")
     # Un doublon pendant un déploiement ne doit pas masquer un nœud absent.
     by_node = {job: {t["labels"]["node"] for t in targets if t["scrapePool"] == job}
                for job in NODE_JOBS}
@@ -171,20 +217,34 @@ def verify_inventory(targets):
 
 def verify_collection(api):
     verify_inventory(api.get("targets", {"state": "active"})["activeTargets"])
+    managers = api.get("alertmanagers", {})["activeAlertmanagers"]
+    require([manager.get("url") for manager in managers] == ["http://alertmanager:9093/api/v2/alerts"],
+            "Destinataire Alertmanager absent, incorrect ou en double")
+    expected_names = Counter(re.findall(r"""^[ \t]*-[ \t]+alert:[ \t]+['"]?([\w:-]+)['"]?[ \t]*(?:#.*)?$""",
+                                        ALERT_RULES.read_text(encoding="utf-8"), re.MULTILINE))
     rules = [r for g in api.get("rules", {"type": "alert"})["groups"] for r in g["rules"]]
-    require(len(rules) == 19 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
+    require(expected_names and Counter(r["name"] for r in rules) == expected_names,
+            "La liste des alertes chargées diffère de celle du dépôt")
+    require(all(r["health"] == "ok" for r in rules), "Évaluation des règles en échec")
     count = len(read_dashboards(DASHBOARDS))
     # Le compteur global inclut les éventuels essais des éditeurs.
     # kube-state-metrics peut répondre avant d'avoir chargé tous ses inventaires.
     for expr, expected in (
         ("sum(probe_success)", PROBES),
         ('sum(kube_node_status_condition{condition="Ready",status="true"})', 3),
-        ('count(kube_pod_info{namespace="monitoring"}) >= bool 7', 1),
-        ('count(kube_deployment_spec_replicas{namespace="monitoring"})', 4),
+        ('count(kube_pod_info{namespace="monitoring"}) >= bool 9', 1),
+        ('count(kube_deployment_spec_replicas{namespace="monitoring"})', 6),
         ('kube_daemonset_status_number_ready{namespace="monitoring",daemonset="node-exporter"}', 3),
         ('count(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 3),
         ('max(aggregator_unavailable_apiservice{name="v1beta1.metrics.k8s.io"})', 0),
         ("prometheus_config_last_reload_successful", 1),
+        ("prometheus_notifications_alertmanagers_discovered", 1),
+        ("alertmanager_config_last_reload_successful", 1),
+        ('count(alertmanager_notifications_total{job="alertmanager",receiver_name=~"ntfy|ntfy-et-mail",'
+         'integration=~"email|webhook"})', 3),
+        ('count(alertmanager_notifications_total{job="alertmanager",receiver_name=~"ntfy-secours|mail-secours",'
+         'integration=~"email|webhook"})', 2),
+        ('count(ntfy_messages_published_success{job="ntfy"})', 1),
         ("prometheus_tsdb_retention_limit_bytes", 4 * 1024**3),
         ("prometheus_tsdb_retention_limit_seconds", 15 * 86400),
         ("prometheus_tsdb_compactions_failed_total", 0),
@@ -199,7 +259,7 @@ def verify_collection(api):
         series = api.get("query", {"query": expr})["result"]
         require(len(series) == 1 and float(series[0]["value"][1]) == expected,
                 f"Vérifier {expr} (valeur attendue {expected})")
-    print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
+    print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, Alertmanager, {len(rules)} règles et {count} tableaux vérifiés")
 
 
 def verify_login(api):

@@ -11,7 +11,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verify import DASHBOARDS, GRAFANA, expected_probes
+from verify import DASHBOARDS, GRAFANA, STATIC_TARGETS, expected_probes
 
 
 def render(path):
@@ -199,7 +199,14 @@ def main():
     assert {k: v for k, v in configs.items() if k.endswith(".json")} == {
         f.name: f.read_text() for f in DASHBOARDS.glob("*.json")
     }
-    jobs = yaml.safe_load(configs["prometheus.yml"])["scrape_configs"]
+    prometheus = yaml.safe_load(configs["prometheus.yml"])
+    manager, = prometheus["alerting"]["alertmanagers"]
+    assert manager == {"api_version": "v2", "follow_redirects": False,
+                       "static_configs": [{"targets": [STATIC_TARGETS["alertmanager"]]}]}
+    jobs = prometheus["scrape_configs"]
+    for name, address in STATIC_TARGETS.items():
+        target, = [job for job in jobs if job["job_name"] == name]
+        assert target["static_configs"] == [{"targets": [address]}] and not target["follow_redirects"]
     probes = next(job["static_configs"] for job in jobs if job["job_name"] == "blackbox")
     modules = yaml.safe_load(configs["blackbox.yml"])["modules"]
     expected = expected_probes()
@@ -209,6 +216,12 @@ def main():
         assert probe["targets"] == [url] and labels["module"] == module
         http = modules[module]["http"]
         assert http["fail_if_not_ssl"] and not http["follow_redirects"]
+        if module == "https_ntfy_auth":
+            matcher, = http["fail_if_header_not_matches"]
+            assert http["valid_status_codes"] == [302]
+            assert matcher["header"] == "Location" and not matcher["allow_missing"]
+            assert re.match(matcher["regexp"], "https://auth.fede.fpms.ac.be/application/o/authorize/?client_id=ntfy&")
+            assert not re.match(matcher["regexp"], "https://example.invalid/application/o/authorize/?client_id=ntfy")
     assert not expected
     print(f"Deux applications isolées, six enveloppes, {len(routes)} routes et {len(probes)} sondes HTTPS")
 

@@ -44,9 +44,13 @@ tests:
       - {series: 'up{job="cnpg-operator"}', values: *ok}
       - {series: 'up{job="prometheus"}', values: *ok}
       - {series: 'up{job="grafana"}', values: *ok}
+      - {series: 'up{job="alertmanager",instance="alertmanager:9093"}', values: *ok}
+      - {series: 'up{job="ntfy",instance="ntfy:9090"}', values: *ok}
+      - {series: 'prometheus_notifications_alertmanagers_discovered{job="prometheus"}', values: *ok}
+      - {series: 'alertmanager_config_last_reload_successful{job="alertmanager"}', values: *ok}
       # Le collecteur sealed-secrets disparaît à 15 min et revient à 21 min.
       - {series: 'up{job="sealed-secrets"}', values: '1x14 stale _x5 1x33'}
-      # Les dix-sept sondes historiques restent présentes et réussissent.
+      # Dix-huit sondes, dont la protection de ntfy, restent disponibles.
       - {series: 'up{job="blackbox",namespace="carte-fede-dev",endpoint="web",instance="carte-dev.fede.fpms.ac.be",module="https_200"}', values: *ok}
       - {series: 'probe_success{job="blackbox",namespace="carte-fede-dev",endpoint="web",instance="carte-dev.fede.fpms.ac.be",module="https_200"}', values: *ok}
       - {series: 'up{job="blackbox",namespace="carte-fede-dev",endpoint="api",instance="carte-dev.fede.fpms.ac.be",module="https_json_ok"}', values: *ok}
@@ -81,6 +85,8 @@ tests:
       - {series: 'probe_success{job="blackbox",namespace="argocd",endpoint="web",instance="argocd.web.magellan.fpms.ac.be",module="https_200"}', values: *ok}
       - {series: 'up{job="blackbox",namespace="monitoring",endpoint="web",instance="grafana.web.magellan.fpms.ac.be",module="https_grafana_health"}', values: *ok}
       - {series: 'probe_success{job="blackbox",namespace="monitoring",endpoint="web",instance="grafana.web.magellan.fpms.ac.be",module="https_grafana_health"}', values: *ok}
+      - {series: 'up{job="blackbox",namespace="monitoring",endpoint="ntfy",instance="ntfy.web.magellan.fpms.ac.be",module="https_ntfy_auth"}', values: *ok}
+      - {series: 'probe_success{job="blackbox",namespace="monitoring",endpoint="ntfy",instance="ntfy.web.magellan.fpms.ac.be",module="https_ntfy_auth"}', values: *ok}
       # Grafana access disparaît de 7 à 12 min incluses. À 39 min, son API
       # s’ouvre aux anonymes (200 au lieu de 401) avant rétablissement à 43 min.
       - series: 'up{job="blackbox",namespace="monitoring",endpoint="access",instance="grafana.web.magellan.fpms.ac.be",module="https_401"}'
@@ -101,10 +107,10 @@ tests:
     promql_expr_test:
       - expr: count(count by (job) (up))
         eval_time: 6m
-        exp_samples: [{labels: '{}', value: 17}]
+        exp_samples: [{labels: '{}', value: 19}]
       - expr: count(up{job="blackbox"})
         eval_time: 6m
-        exp_samples: [{labels: '{}', value: 19}]
+        exp_samples: [{labels: '{}', value: 20}]
       - {expr: 'ALERTS{alertstate="firing"}', eval_time: 6m, exp_samples: []}
       - {expr: 'probe_success{job="blackbox",endpoint="oidc"}', eval_time: 35m, exp_samples: []}
       - {expr: 'ALERTS{alertstate="firing"}', eval_time: 45m, exp_samples: []}
@@ -156,6 +162,85 @@ tests:
       - {alertname: CollecteIncomplete, eval_time: 49m, exp_alerts: []}
       - {alertname: CibleInjoignable, eval_time: 49m, exp_alerts: []}
       - {alertname: EchecHTTPS, eval_time: 51m, exp_alerts: []}
+
+  - name: Démarrage bref, panne d’Alertmanager, perte de découverte et configuration rejetée
+    interval: 1m
+    input_series:
+      - {series: 'up{job="prometheus"}', values: '1x36'}
+      - {series: 'up{job="alertmanager",instance="alertmanager:9093"}', values: '0x3 1x3 0x5 1x22'}
+      - {series: 'prometheus_notifications_alertmanagers_discovered{job="prometheus"}', values: '1x16 0x5 1x13'}
+      - series: 'alertmanager_config_last_reload_successful{job="alertmanager"}'
+        values: 'stale _x3 1x3 stale _x5 1x15 0x5 1'
+    alert_rule_test:
+      - {alertname: AlertmanagerIndisponible, eval_time: 5m, exp_alerts: []}
+      - {alertname: AlertmanagerIndisponible, eval_time: 12m, exp_alerts: []}
+      - alertname: AlertmanagerIndisponible
+        eval_time: 13m
+        exp_alerts: &am_indisponible
+          - exp_labels: {severity: critique}
+            exp_annotations:
+              summary: "Vérifier la découverte, la disponibilité et la configuration d’Alertmanager."
+      - {alertname: CibleInjoignable, eval_time: 13m, exp_alerts: []}
+      - {alertname: AlertmanagerIndisponible, eval_time: 14m, exp_alerts: []}
+      - {alertname: AlertmanagerIndisponible, eval_time: 22m, exp_alerts: *am_indisponible}
+      - {alertname: AlertmanagerIndisponible, eval_time: 23m, exp_alerts: []}
+      - {alertname: AlertmanagerIndisponible, eval_time: 35m, exp_alerts: *am_indisponible}
+      - {alertname: AlertmanagerIndisponible, eval_time: 36m, exp_alerts: []}
+
+  - name: Les reprises et remises à zéro ne comptent pas comme des pertes vers Alertmanager
+    interval: 1m
+    input_series:
+      - {series: 'prometheus_notifications_errors_total{job="prometheus"}', values: '0+1x19'}
+      - {series: 'prometheus_notifications_dropped_total{job="prometheus"}', values: '8x3 0x2 1x12'}
+    alert_rule_test:
+      - {alertname: TransmissionAlertesPerdue, eval_time: 6m, exp_alerts: []}
+      - {alertname: TransmissionAlertesPerdue, eval_time: 8m, exp_alerts: []}
+      - alertname: TransmissionAlertesPerdue
+        eval_time: 9m
+        exp_alerts:
+          - exp_labels: {severity: critique}
+            exp_annotations:
+              summary: "Prometheus a abandonné au moins une alerte destinée à Alertmanager dans les dix dernières minutes."
+      - {alertname: TransmissionAlertesPerdue, eval_time: 16m, exp_alerts: []}
+
+  - name: Un seul repli par intégration même en cas d’échec des deux canaux de secours
+    interval: 1m
+    input_series:
+      # Une tentative SMTP à reprendre et des échecs de secours ne doivent
+      # jamais déclencher une nouvelle notification de repli.
+      - series: 'alertmanager_notification_requests_failed_total{job="alertmanager",receiver_name="ntfy-et-mail",integration="email"}'
+        values: '0+1x24'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager",receiver_name="mail-secours",integration="email"}'
+        values: '0+1x24'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager",receiver_name="ntfy-secours",integration="webhook"}'
+        values: '0+1x24'
+      # Les deux routes ordinaires abandonnent le webhook à la même minute.
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager",receiver_name="ntfy",integration="webhook",reason="serverError"}'
+        values: '4x3 0x2 1x17'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager",receiver_name="ntfy-et-mail",integration="webhook",reason="clientError"}'
+        values: '0x6 1x17'
+      - series: 'alertmanager_notifications_failed_total{job="alertmanager",receiver_name="ntfy-et-mail",integration="email",reason="other"}'
+        values: '0x10 1x13'
+    alert_rule_test:
+      - {alertname: EchecNotification, eval_time: 6m, exp_alerts: []}
+      - {alertname: EchecNotification, eval_time: 8m, exp_alerts: []}
+      - alertname: EchecNotification
+        eval_time: 9m
+        exp_alerts:
+          - &webhook_perdu
+            exp_labels: {integration: webhook, severity: critique}
+            exp_annotations:
+              summary: "Alertmanager a abandonné au moins une notification sur webhook dans les dix dernières minutes."
+      - alertname: EchecNotification
+        eval_time: 13m
+        exp_alerts:
+          - *webhook_perdu
+          - &mail_perdu
+            exp_labels: {integration: email, severity: critique}
+            exp_annotations:
+              summary: "Alertmanager a abandonné au moins une notification sur email dans les dix dernières minutes."
+      - {alertname: EchecNotification, eval_time: 16m, exp_alerts: [*mail_perdu]}
+      - {alertname: EchecNotification, eval_time: 20m, exp_alerts: []}
 
   - name: Trois refus entre deux collectes dès la première apparition du compteur OIDC
     interval: 1m

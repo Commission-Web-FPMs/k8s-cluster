@@ -1,0 +1,25 @@
+name: Supervision externe
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/monitoring/external.py
+      - .github/workflows/monitoring-external.yaml
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  https:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/monitoring/external.py
+          sparse-checkout-cone-mode: false
+      - name: Vérifier Grafana, Authentik, la découverte OIDC et la protection du flux ntfy
+        run: python3 -IB scripts/monitoring/external.py

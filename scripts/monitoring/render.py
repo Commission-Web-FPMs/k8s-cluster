@@ -26,7 +26,8 @@ def directory(title, entries):
 def overview():
     return board("comweb-home", "Commission Web · Vue d’ensemble",
                  "État des services du cluster k0s. Les mesures proviennent du cluster, y compris les sondes HTTPS.", [
-        stat("Alertes actives", ALERTS, **FAULT),
+        stat("Alertes actives", ALERTS, thresholds=[(1, "orange")],
+             desc="Le tableau Alertes distingue les incidents critiques des avertissements."),
         stat("Sondes HTTPS", f"avg({PROBES})", "percentunit", **READY,
              desc="Les points d’entrée de recette protégés doivent refuser les accès anonymes."),
         stat("GitOps sain",
@@ -42,7 +43,7 @@ def overview():
                                     ("workloads", "Namespaces et contrôleurs"), ("pods", "Pods et conteneurs"),
                                     ("storage", "Volumes et disques"), ("api", "API et Metrics Server"),
                                     ("network", "Réseau et DNS")]),
-        directory("Exploitation", [("alerts", "Alertes"), ("argo", "Argo CD"), ("edge", "Traefik et MetalLB"),
+        directory("Exploitation", [("alerts", "Alertes et notifications"), ("argo", "Argo CD"), ("edge", "Traefik et MetalLB"),
                                   ("ops", "Opérateurs et stockage"), ("monitoring", "Prometheus et Grafana"),
                                   ("explore", "Explorer toutes les métriques")]),
         row("Accès public depuis le cluster"),
@@ -84,11 +85,12 @@ def timeline(title, series, labels, height, desc):
     return panel
 
 
-def incident_history():
+def fresh(metric, seconds=90):
     # Écarter une valeur trop ancienne, même si Prometheus la retient encore après un arrêt.
-    def fresh(metric, seconds=90):
-        return f"({metric} and (timestamp({metric}) > time() - {seconds}))"
+    return f"({metric} and (timestamp({metric}) > time() - {seconds}))"
 
+
+def incident_history():
     # L'inventaire de la plage sélectionnée maintient la ligne d'une cible disparue.
     # Le gris (-1) est distinct d'une sonde en échec ou d'un pod non prêt (0).
     nodes = '-group by (node) (present_over_time(up{job=~"kubelet|node-exporter"}[$__range] @ end()))'
@@ -149,20 +151,100 @@ def incident_history():
     ]
 
 
+def notifications():
+    # Une notification peut déclencher plusieurs essais. Les compteurs de
+    # requêtes ne sont incrémentés qu'à la fin de chaque tentative.
+    def accepted(integration):
+        labels = f'{{job="alertmanager",integration="{integration}"}}'
+        return (f"sum(alertmanager_notification_requests_total{labels}) - "
+                f"sum(alertmanager_notification_requests_failed_total{labels})")
+
+    def hourly(metric, labels):
+        return f"sum(increase({metric}{{{labels}}}[1h]))"
+
+    def channels(metric):
+        return [(hourly(metric, f'job="alertmanager",integration="{channel}"'), name)
+                for channel, name in (("webhook", "ntfy"), ("email", "E-mail"))]
+
+    delivery = [
+        ('prometheus_notifications_alertmanagers_discovered{job="prometheus"}', "Découverte"),
+        ('up{job="alertmanager"}', "Alertmanager"),
+        ('alertmanager_config_last_reload_successful{job="alertmanager"}', "Configuration"),
+        ('up{job="ntfy"}', "ntfy"),
+        ('probe_success{job="blackbox",namespace="monitoring",endpoint="ntfy"}', "Accès protégé"),
+    ]
+    return [
+        row("Notifications · ntfy et e-mail"),
+        {"type": "text", "title": "Recevoir les alertes", "gridPos": {"w": 24, "h": 5},
+         "options": {"mode": "markdown", "content": (
+             "[Ouvrir comweb-alertes sur ntfy](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes) "
+             "avec Authentik (SSO), puis activer Web Push dans ce navigateur.\n\n"
+             "[Accès HTTPS](/d/comweb-https/https) · [Authentik](/d/comweb-auth/auth) · "
+             "[Supervision](/d/comweb-monitoring/monitoring)")}},
+        stat("Acceptées par ntfy", accepted("webhook"), color="blue", mapping={0: "Aucune"},
+             desc="Publications acceptées par le serveur ntfy depuis le démarrage d’Alertmanager. "
+                  "La réception sur les appareils reste à vérifier."),
+        stat("Acceptées par SMTP", accepted("email"), color="blue", mapping={0: "Aucune"},
+             desc="Messages acceptés par le relais depuis le démarrage d’Alertmanager. "
+                  "Le relais ne confirme pas ici la livraison en boîte de réception."),
+        stat("En cache ntfy", 'sum(ntfy_messages_cached_total{job="ntfy"})', color="blue",
+             desc="Messages en cache sur l’ensemble du serveur, tous sujets confondus."),
+        stat("En file", 'sum(prometheus_notifications_queue_length{job="prometheus"})',
+             thresholds=[(1, "orange")], desc="Alertes en attente de transmission à Alertmanager."),
+        timeline("Disponibilité de la chaîne d’envoi",
+                 [(f"(min({fresh(metric)}) > bool 0) or vector(-1)", name) for metric, name in delivery],
+                 ("OK", "Échec"), 7,
+                 "Découverte par Prometheus, collecte des deux services, dernier chargement de configuration "
+                 "d’Alertmanager et contrôle de la protection du domaine ntfy depuis le cluster."),
+        graph("Demandes terminées · 1 h", channels("alertmanager_notification_requests_total"),
+              minval=0, desc="Tentatives terminées, y compris les reprises et les échecs. "
+                             "Les variations horaires sont estimées entre deux collectes."),
+        graph("Demandes en échec · 1 h", channels("alertmanager_notification_requests_failed_total"),
+              minval=0, desc="Un nouvel essai peut aboutir après une erreur de transport."),
+        graph("Notifications groupées · 1 h", channels("alertmanager_notifications_total"),
+              minval=0, desc="Chaque notification peut regrouper plusieurs alertes. "
+                             "Le compteur évolue dès le début de l’envoi."),
+        graph("Envois abandonnés · 1 h", channels("alertmanager_notifications_failed_total"),
+              minval=0, desc="Échecs d’envoi après les tentatives d’Alertmanager, tous motifs confondus. "
+                             "Un prochain cycle peut notifier à nouveau ce groupe."),
+        graph("Publications ntfy · 1 h", [
+            (hourly("ntfy_messages_published_success", 'job="ntfy"'), "Acceptées"),
+            (hourly("ntfy_messages_published_failure", 'job="ntfy"'), "Refusées"),
+        ], minval=0, desc="Activité globale du serveur ntfy, y compris les publications hors Alertmanager."),
+        graph("État dans Alertmanager", [
+            (f'sum(alertmanager_alerts{{job="alertmanager",state="{state}"}})', label)
+            for state, label in (("active", "Actives"), ("suppressed", "Masquées"), ("unprocessed", "À traiter"))
+        ], minval=0, stack=True),
+        graph("Prometheus vers Alertmanager · 1 h", [
+            (hourly(f"prometheus_notifications_{metric}_total", 'job="prometheus"'), label)
+            for metric, label in (("sent", "Envoyées"), ("errors", "En erreur"), ("dropped", "Perdues"))
+        ], minval=0, desc="Les compteurs peuvent concerner les mêmes alertes. Ne pas les additionner."),
+        graph("Occupation de la file",
+              'max(prometheus_notifications_queue_length{job="prometheus"}) / '
+              '(max(prometheus_notifications_queue_capacity{job="prometheus"}) > 0)',
+              "percentunit", legend="Prometheus", minval=0),
+    ]
+
+
 def alerts():
+    def count(state, severity=".*"):
+        return (f'sum(ALERTS{{alertstate="{state}",severity=~"{severity}"}}) '
+                'or (0 * min(up{job="prometheus"} == 1))')
+
     return board("comweb-alerts", "Alertes et contrôles",
-                 "Règles locales évaluées par Prometheus. Aucune notification n’est envoyée.", [
-        stat("Alertes actives", ALERTS, **FAULT),
-        stat("En attente de confirmation", 'sum(ALERTS{alertstate="pending"}) or '
-             '(0 * min(up{job="prometheus"} == 1))', thresholds=[(1, "orange")]),
-        stat("Cibles injoignables", "sum(1 - up)", **FAULT),
-        stat("Sondes en échec", f"sum(1 - ({PROBES}))", **FAULT),
+                 "Incidents confirmés par Prometheus et suivi des notifications par ntfy et e-mail.", [
+        stat("Critiques", count("firing", "critique"), w=5, **FAULT),
+        stat("Avertissements", count("firing", "avertissement"), w=5, thresholds=[(1, "orange")]),
+        stat("En attente", count("pending"), w=4, color="blue", desc="Alertes en attente de confirmation."),
+        stat("Cibles injoignables", "sum(1 - up)", w=5, **FAULT),
+        stat("Sondes en échec", f"sum(1 - ({PROBES}))", w=5, **FAULT),
         table("Incidents en cours et en attente",
               'ALERTS or on() label_replace((0 * min(up{job="prometheus"} == 1)), '
               '"alertname", "Aucune alerte", "job", ".*")', h=7,
               columns={"alertname": "Règle", "severity": "Niveau", "alertstate": "État", "job": "Collecteur",
                        "instance": "Cible", "namespace": "Espace", "pod": "Pod", "node": "Nœud", "name": "Application",
                        "deployment": "Déploiement", "persistentvolumeclaim": "Volume"}),
+        *notifications(),
         *incident_history(),
         row("Évolution et diagnostic"),
         graph("Alertes déclenchées", 'sum by (alertname) (ALERTS{alertstate="firing"}) '
