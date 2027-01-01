@@ -12,7 +12,7 @@
 - [Connexion à la Fédé, clés d’accès et double authentification](authentik/connexion.md)
 - [Imports applicatifs sur copies isolées](migration/rehearsal.md), [Site Fédé](applications/site-fede.md)
 
-- [Supervision, métriques et accès Grafana](monitoring.md)
+- [Supervision, métriques, Grafana et notifications ntfy et courriel](monitoring.md)
 - [Environnements, adresses et contrôle HTTPS](environments.md)
 - [CAP](applications/site-cap.md), [Actif](applications/site-actif.md)
 - [Incidents, causes et correctifs](incidents/README.md)

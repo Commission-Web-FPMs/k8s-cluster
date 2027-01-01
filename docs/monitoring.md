@@ -130,7 +130,10 @@ peuvent donc manquer.
 
 Ouvrir [comweb-alertes](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes)
 avec Authentik. S’abonner au sujet dans l’application web, autoriser les
-notifications dans ce navigateur et activer Web Push dans les réglages.
+notifications dans ce navigateur et activer **Notifications en arrière-plan**
+dans les [réglages](https://ntfy.web.magellan.fpms.ac.be/settings).
+L’accès repose sur la session du navigateur. Les applications natives qui
+attendent un jeton ntfy ne peuvent pas utiliser ce parcours OIDC.
 Le [tableau Alertes et contrôles](https://grafana.web.magellan.fpms.ac.be/d/comweb-alerts)
 donne accès aux incidents en cours et aux compteurs de diffusion.
 
@@ -148,6 +151,23 @@ inclut les résumés. L’envoi utilise le relais de la Commission avec STARTTLS
 obligatoire. Les destinataires ne sont pas dérivés des comptes Authentik.
 Si les tentatives d’un canal sont épuisées, `EchecNotification` avertit par
 l’autre canal. La règle ignore les deux récepteurs de secours.
+
+Les messages restent 24 heures sur le serveur. Le navigateur conserve sa
+propre copie. L’application Web Push doit être rouverte chaque jour pour
+renouveler l’inscription. Le cookie du proxy expire après cinq minutes.
+La prochaine connexion passe à nouveau par Authentik. Un retrait de groupe
+ne coupe pas un flux déjà ouvert et ne supprime pas une inscription Web Push
+existante. Celle-ci expire après 24 heures sans renouvellement au prochain
+nettoyage. Avant de quitter un appareil partagé, désactiver les notifications
+en arrière-plan, fermer le flux, se déconnecter et effacer les données du site.
+
+La Gateway ne publie que le proxy sur le port 4180. Seuls le manifeste de
+l’application et ses deux icônes fixes sont accessibles sans session en
+dehors des étapes de connexion et redirections. Le proxy et la Gateway
+limitent les chemins autorisés. L’API du compte et les routes de publication
+restent inaccessibles. Le serveur ne relaie rien vers ntfy.sh. Web Push
+utilise les services de livraison des navigateurs. La [rotation des secrets](../manifests/monitoring/credentials/README.md)
+conserve la paire de clés Web Push.
 
 `AlertmanagerIndisponible` et `TransmissionAlertesPerdue` restent visibles
 uniquement dans Grafana car leur propre chemin de diffusion est en cause.
@@ -187,9 +207,9 @@ sans garantir la fin du travail de chaque enfant. Les vagues internes de
 | --- | --- |
 | 0 | Politiques, comptes, configuration, services et node-exporter |
 | 1 | kube-state-metrics et sondes HTTPS |
-| 2 | Prometheus et son PVC dans la même vague pour permettre le premier montage |
+| 2 | Prometheus, Alertmanager et ntfy avec leurs trois PVC pour permettre le premier montage |
 | 3 | Grafana, après vérification de la découverte du client OIDC |
-| 4 | Route HTTPS de Grafana |
+| 4 | Routes HTTPS de Grafana et du proxy ntfy |
 
 Les droits de découverte sont définis séparément dans le socle. Le compte Prometheus peut découvrir
 les nœuds et les pods des seuls namespaces d’infrastructure listés. Il peut
@@ -314,7 +334,7 @@ Authentik. Ne pas publier de journal brut, de jeton ou d’URL de retour.
 
 ## Rétention et limites
 
-Les sept pods de supervision demandent 576 Mio au total. Prometheus réserve
+Les neuf pods de supervision demandent 704 Mio au total. Prometheus réserve
 320 Mio sur les 512 Mio de sa limite. Mesurer son usage pendant la collecte,
 une consultation et une compaction avant de réduire ces valeurs.
 
@@ -341,6 +361,12 @@ dans **Supervision** et l’espace physique dans **Volumes et disques**.
 Le volume local de 6 Gio n’est pas répliqué. La perte du nœud peut rendre
 l’historique indisponible. Le dépôt permet de recréer collecte et tableaux,
 sans restaurer les échantillons perdus.
+
+Les volumes locaux d’Alertmanager (256 Mio) et de ntfy (512 Mio) portent
+la demande totale à 6,75 Gio. Alertmanager conserve l’état de déduplication
+et des silences pendant 72 heures. ntfy garde ses messages 24 heures,
+ses autorisations et ses inscriptions Web Push sur son propre volume.
+Les trois PVC exigent confirmation avant élagage ou suppression par Argo CD.
 
 Les compteurs etcd proviennent de l’API et ne prouvent pas le quorum.
 MySQL est suivi par ses sondes et ressources Kubernetes, MetalLB par ses

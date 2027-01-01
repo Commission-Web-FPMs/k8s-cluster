@@ -120,6 +120,9 @@ Consulter [l’index de migration](docs/index.md) et [l’état vérifié des ap
 
 ## Supervision
 
-[Grafana](https://grafana.web.magellan.fpms.ac.be/) utilise les groupes Authentik.
+[Grafana](https://grafana.web.magellan.fpms.ac.be/) et
+[les notifications ntfy](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes)
+utilisent les mêmes groupes Authentik. Alertmanager double les alertes
+critiques par courriel vers la boîte technique de la Commission.
 La [documentation de supervision](docs/monitoring.md) décrit les accès, la
 collecte Prometheus, les tableaux GitOps et les contrôles de disponibilité.
