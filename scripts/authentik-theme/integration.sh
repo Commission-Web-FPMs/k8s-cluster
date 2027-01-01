@@ -66,7 +66,7 @@ for name in ("brand", "login"):
     exec(compile(Path(f"/tests/{name}.py").read_text(), name, "exec"), scope)
 scope["reconcile"]()
 '
-verify_theme
+verify_theme --login
 compose exec -T server ak shell -c '
 from pathlib import Path
 exec(compile(Path("/tests/exercise_login.py").read_text(), "exercise_login.py", "exec"), {})
