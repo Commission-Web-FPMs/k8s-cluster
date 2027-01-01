@@ -15,8 +15,10 @@ cache-file: /var/lib/ntfy/cache.db
 cache-duration: 24h
 template-dir: /etc/ntfy/templates
 web-push-file: /var/lib/ntfy/webpush.db
+# Le nettoyage supprime les inscriptions expirées avant l'envoi des rappels.
+# Prévenir une seule fois quatre heures avant la fin de la lecture en arrière-plan.
 web-push-expiry-duration: 24h
-web-push-expiry-warning-duration: 24h
+web-push-expiry-warning-duration: 20h
 # Pas de transfert du sujet ni de son historique à une instance ntfy publique.
 upstream-base-url: ""
 log-level: warn

@@ -129,9 +129,13 @@ peuvent donc manquer.
 ## Recevoir les alertes
 
 Ouvrir [comweb-alertes](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes)
-avec Authentik. S’abonner au sujet dans l’application web, autoriser les
-notifications dans ce navigateur et activer **Notifications en arrière-plan**
-dans les [réglages](https://ntfy.web.magellan.fpms.ac.be/settings).
+avec Authentik. L’application web abonne automatiquement le navigateur à
+ce sujet. Autoriser les notifications dans ce navigateur pour faire apparaître
+**Notifications en arrière-plan** dans les [réglages](https://ntfy.web.magellan.fpms.ac.be/settings),
+puis activer cette option. En mode application installée, ntfy l’active
+automatiquement. Dans **Priorité minimum**, choisir **Priorité basse et au-dessus**
+ou afficher toutes les notifications pour recevoir aussi les avertissements
+et les retours à la normale.
 L’accès repose sur la session du navigateur. Les applications natives qui
 attendent un jeton ntfy ne peuvent pas utiliser ce parcours OIDC.
 Le [tableau Alertes et contrôles](https://grafana.web.magellan.fpms.ac.be/d/comweb-alerts)
@@ -153,8 +157,9 @@ Si les tentatives d’un canal sont épuisées, `EchecNotification` avertit par
 l’autre canal. La règle ignore les deux récepteurs de secours.
 
 Les messages restent 24 heures sur le serveur. Le navigateur conserve sa
-propre copie. L’application Web Push doit être rouverte chaque jour pour
-renouveler l’inscription. Le cookie du proxy expire après cinq minutes.
+propre copie. Rouvrir ntfy chaque jour pour renouveler l’inscription Web Push.
+Après 20 heures sans renouvellement, le serveur prévoit un rappel, quatre
+heures avant l’expiration. Le cookie du proxy expire après cinq minutes.
 La prochaine connexion passe à nouveau par Authentik. Un retrait de groupe
 ne coupe pas un flux déjà ouvert et ne supprime pas une inscription Web Push
 existante. Celle-ci expire après 24 heures sans renouvellement au prochain

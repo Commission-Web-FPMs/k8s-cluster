@@ -131,6 +131,8 @@ def check_delivery(monitoring, route, configs):
     }
     assert server["auth-default-access"] == "deny-all" and not server["upstream-base-url"]
     assert not server["enable-login"] and not server["enable-signup"]
+    assert server["cache-duration"] == server["web-push-expiry-duration"] == "24h"
+    assert server["web-push-expiry-warning-duration"] == "20h"
     assert server["auth-access"] == ["lecteur:comweb-alertes:ro", "alertmanager:comweb-alertes:wo"]
     proxy = yaml.safe_load(configs["oauth2-proxy.yaml"])
     provider, = proxy["providers"]
