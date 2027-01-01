@@ -442,3 +442,19 @@
 - Les cinq objets Grafana et la configuration de collecte ont passé
   la validation serveur avant activation. Contrôler la route, les
   permissions et les 58 cibles après la réconciliation.
+
+## 2027-01-01 00:35 UTC — Connexions à Grafana sans courriel
+
+- À 00 h 32, sur `db8f937`, la route publique est acceptée. Le navigateur
+  atteint le formulaire Authentik. Les huit accès anonymes aux données
+  et métriques sont refusés. Les 58 cibles et les 19 sondes répondent.
+- Le retour OIDC a néanmoins échoué trois fois lors de la résolution du
+  courriel. En son absence, Generic OAuth a reçu une réponse 404.
+  Essai local sous Grafana 13.4.1 avec deux sujets distincts, un champ
+  absent puis vide. Avec une adresse de repli par sujet, les deux rôles
+  sont respectés. L’ajout d’un courriel conserve le même identifiant et
+  le retrait des groupes empêche la connexion suivante.
+- Réduire à une minute le délai de mise à jour des compteurs globaux de
+  Grafana, dont le nombre de tableaux. Le réglage initial de 30 minutes
+  laissait le compteur à zéro après le démarrage. Contrôler à nouveau
+  l’accès et le compteur après remplacement du pod par Argo CD.

@@ -74,6 +74,12 @@ globaux à l’ensemble de la supervision. Un filtre de dashboard ne cloisonne
 pas les données d’un projet. Réserver ces groupes aux personnes habilitées
 à consulter tout le cluster.
 
+Grafana associe le compte au sujet OIDC stable (`sub`). Si le courriel est
+vide ou absent, Grafana utilise localement `<sub>@grafana.invalid`, une
+adresse non distribuable. Une nouvelle connexion avec un courriel renseigné
+actualise l’adresse du même compte. Ce mécanisme ne modifie ni Authentik
+ni les droits par groupe. La recherche d’un compte par courriel est désactivée.
+
 Le retrait du dernier groupe ferme l’accès à la prochaine connexion.
 Une session Grafana déjà ouverte reste valide jusqu’à la déconnexion,
 15 minutes d’inactivité ou 30 minutes au total. Pour un retrait urgent,
