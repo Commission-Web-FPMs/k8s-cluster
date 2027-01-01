@@ -178,12 +178,14 @@ conserve la paire de clés Web Push.
 uniquement dans Grafana car leur propre chemin de diffusion est en cause.
 Si Prometheus s’arrête, ses règles cessent d’être évaluées. La
 [sonde GitHub Actions](../.github/workflows/monitoring-external.yaml) effectue
-quatre contrôles HTTPS depuis l’extérieur du cluster. Le dépôt demande un
-lancement toutes les quinze minutes et autorise un lancement manuel.
+quatre contrôles HTTPS depuis l’extérieur du cluster. Sur `main`, la CI
+Monitoring appelle cette sonde après validation du lot. Elle peut aussi
+être lancée à la demande. Le dépôt demande un passage toutes les quinze
+minutes en complément.
 GitHub peut [retarder ou omettre des passages](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 Dans ce dépôt public, 60 jours sans activité peuvent désactiver la planification.
 Vérifier les [exécutions planifiées](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/workflows/monitoring-external.yaml?query=event%3Aschedule)
-séparément des exécutions sur push et à la demande. La sonde dispose
+séparément des contrôles de la CI et des exécutions à la demande. La sonde dispose
 uniquement de l’accès en lecture au dépôt.
 En cas d’échec, la [notification GitHub](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
 dépend des préférences du compte chargé de la planification. Elle ne teste
@@ -236,7 +238,7 @@ relu toutes les 30 secondes après propagation de la ConfigMap. Son annotation
 ServerSideApply évite de dupliquer les définitions dans une annotation
 Kubernetes de plus de 256 Kio.
 
-### Tests sans accès au cluster
+### Tests sans identifiants du cluster
 
 Le [workflow Monitoring](../.github/workflows/monitoring.yaml) vérifie le
 rendu Kustomize, la séparation des applications, les droits des pods, les
@@ -250,6 +252,10 @@ comptes temporaires sans courriel se connectent en lecture et en édition.
 Le test contrôle aussi l’ajout ultérieur d’un courriel, le refus hors groupe,
 les 21 tableaux et la source Prometheus. Les identifiants sont créés pour
 cet essai, puis supprimés avec l’environnement.
+
+Après ces tests isolés, le job `external / https` contrôle les URL réelles
+depuis un autre exécuteur. Cette vérification observe le service en ligne
+au moment du test. Comparer séparément les révisions d’Argo CD.
 
 Utiliser PyYAML, kubectl, promtool et Docker Compose. La première commande
 régénère les JSON après une modification des sources. En CI, seul le mode

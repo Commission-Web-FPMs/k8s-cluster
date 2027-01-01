@@ -7,6 +7,7 @@ on:
       - scripts/monitoring/**
       - scripts/authentik-theme/compose.yaml
       - .github/workflows/monitoring.yaml
+      - .github/workflows/monitoring-external.yaml
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,3 +46,8 @@ jobs:
         run: bash scripts/monitoring/tests/delivery/integration.sh
       - name: Test Grafana and ntfy SSO with disposable identities
         run: bash scripts/monitoring/tests/oidc/integration.sh
+
+  external:
+    if: github.ref == 'refs/heads/main'
+    needs: validate
+    uses: ./.github/workflows/monitoring-external.yaml

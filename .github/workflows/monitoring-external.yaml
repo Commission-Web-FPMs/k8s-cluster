@@ -1,13 +1,9 @@
 name: Supervision externe
 on:
-  push:
-    branches: [main]
-    paths:
-      - scripts/monitoring/external.py
-      - .github/workflows/monitoring-external.yaml
   schedule:
     # UTC, hors du début d’heure. Intervalles visés de quinze minutes.
     - cron: "5-59/15 * * * *"
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
