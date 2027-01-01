@@ -28,11 +28,17 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
-def send(client, **data):
+def send(client, *, api=API, **data):
     if not data:
-        reply = client.get(API, secure=True)
+        reply = client.get(api, secure=True)
     else:
-        reply = client.post(API, data=json.dumps(data), content_type="application/json", secure=True)
+        reply = client.post(api, data=json.dumps(data), content_type="application/json", secure=True)
+    # The executor advances by redirecting to its own path for the next stage.
+    for _ in range(8):
+        if reply.status_code != 302:
+            break
+        check(reply.get("Location") == api, "Unexpected redirect outside the current flow")
+        reply = client.get(api, secure=True)
     check(reply.status_code == 200, f"Unexpected flow response HTTP {reply.status_code}")
     return reply.json()
 
@@ -71,6 +77,11 @@ print("Reconciliation across processes OK")
 member, password = fixture()
 browser, _ = start(member, password)
 check(logged_in(browser), "Ordinary user cannot log in")
+registration = send(browser, api="/api/v3/flows/executor/fpms-passkey-setup/")
+step(registration, "ak-stage-authenticator-webauthn")
+selection = registration["registration"]["authenticatorSelection"]
+check(selection["residentKey"] == "required" and selection["userVerification"] == "required",
+      "Missing discoverability or user verification in passkey enrollment")
 print("Optional member MFA and passkey offer OK")
 admin, password = fixture()
 group = Group.objects.create(name="lab-elevated", is_superuser=True)
@@ -86,7 +97,17 @@ check(TOTPDevice.objects.filter(user=admin, confirmed=True).count() == 1, "Missi
 browser, prompt = start(admin, password)
 step(prompt, "ak-stage-authenticator-validate")
 check(not logged_in(browser), "Missing challenge for a returning administrator")
-print("Mandatory enrollment, verified first sign-in and returning administrator challenge OK")
+incomplete = send(browser, component=prompt["component"])
+step(incomplete, "ak-stage-authenticator-validate")
+check(not logged_in(browser), "Empty second factor granted access")
+device = TOTPDevice.objects.get(user=admin, confirmed=True)
+code = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift)
+# Use the next accepted time step of the disposable fixture, never reuse a code.
+if code.t() <= device.last_t:
+    code.time += device.step
+send(browser, component=prompt["component"], code=str(code.token()).zfill(device.digits))
+check(logged_in(browser), "Returning administrator was not admitted after two factors")
+print("Mandatory enrollment and verified first and returning administrator sign-in OK")
 role_holder, password = fixture()
 role_holder.groups.add(Group.objects.create(name="admin"))
 browser, enroll = start(role_holder, password)
