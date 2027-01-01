@@ -579,3 +579,16 @@
   La sauvegarde chiffrée préalable du SSO a été restaurée sans réseau.
   L’inventaire des relations et les décomptes correspondent. Les essais de
   connexion commencent sur une installation isolée avec des comptes fictifs.
+
+## 2027-01-01 01:15 UTC — Répétition de la reprise des écritures
+
+- Nouvelle capture chiffrée CAP et Actif à 01 h 08 UTC hors Git.
+  Les deux [imports](rehearsal.md) avec les images MAIN ont réussi sur
+  les copies isolées. Les schémas sont rejouables. Les lignes historiques,
+  les relations et les fichiers sont conservés sans rattachement de compte.
+- [Comparaison](../../scripts/restore/changes.py) avec le premier lot.
+  Les contrôles CAP concordent. Les lignes d’activité Actif ont évolué.
+  Le code de sortie 1 a signalé cet écart attendu. L’essai local détecte
+  aussi une modification à décompte constant et refuse les entrées d’archive
+  ambiguës. Les espaces temporaires ont disparu. Aucune copie de recette
+  remplacée et aucun changement de flux sur les VM.

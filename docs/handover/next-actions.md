@@ -61,7 +61,8 @@ un parcours de récupération testé et une procédure de secours.
 ## P1 · Préparer la reprise des identités et des données
 
 Rejouer les [contrôles de sauvegarde](../backup-restore.md) sur des copies
-fraîches, puis les scripts `scripts/identity-review` et les simulations
+fraîches et [mesurer les écarts](../migration/rehearsal.md#écarts-entre-deux-captures)
+avant la reprise. Utiliser ensuite les scripts `scripts/identity-review` et les simulations
 des applications. Utiliser le [registre privé](../identity-migration.md)
 pour la preuve de propriété, les décisions sur les doublons, les statuts
 inactifs et les rôles. Tout rapprochement ambigu ou changement d'identité

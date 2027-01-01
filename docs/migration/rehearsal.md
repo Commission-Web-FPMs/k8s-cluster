@@ -1,5 +1,52 @@
 # Répétition de l'import métier CAP et Actif
 
+## Écarts entre deux captures
+
+Les domaines historiques continuent à servir les applications des VM.
+Les copies MAIN du cluster datent du 31 décembre à 21 h 09 UTC. Les
+nouvelles commandes et les changements de poste ne sont pas répliqués
+dans ces bases. Le tableau des postes interroge séparément l’API publique
+historique. Les écritures et les envois restent sur les VM.
+
+Le 1er janvier à 01 h 08 UTC, une deuxième capture chiffrée a permis
+de rejouer les imports avec les images MAIN en service. Les inventaires
+PostgreSQL de CAP et les fichiers des deux applications hors Git sont
+identiques entre captures. Sur Actif, les empreintes des utilisateurs
+et des alertes correspondent. La seconde copie contient de nouveaux
+événements. Les empreintes des états, des sessions et des
+utilisateurs observés ont changé malgré des totaux identiques.
+
+Les deux imports ont préservé les lignes historiques et les associations
+OIDC sont restées vides. Les 279 fichiers CAP ont été vérifiés. Les neuf
+postes Actif ont répondu sans nom d’utilisateur. Les deux répétitions ont
+utilisé ces empreintes de backend.
+
+| Site | Code MAIN | Empreinte de l’image |
+|---|---|---|
+| CAP | [289da52](https://github.com/Commission-Web-FPMs/site-cap/commit/289da52e613b15ec3ca0e4faaf5e6534cfabeffc) | `sha256:b1fbea6de7b8d6ea0f8cfc2601c3d96d5ada1f0c6ccf83fc52d83fdbb62783a3` |
+| Actif | [73b8634](https://github.com/Commission-Web-FPMs/site-actif/commit/73b8634bda62de70faed0b81d9d960ef21e96aff) | `sha256:58f7c7d992bd09294a2c17ea114de950affd9809f8cf94ff541bdba137504974` |
+
+Pour [comparer](../../scripts/restore/changes.py) deux lots chiffrés de
+[collect.sh](../../scripts/restore/collect.sh), utiliser deux dossiers privés
+distincts, contenant chacun les quatre archives des VM et leurs contrôles
+d’intégrité. Le script crée deux environnements temporaires successifs
+sur le cluster, isolés du réseau, puis les retire. Il ne consulte pas les VM.
+
+```bash
+export KUBECONFIG="$HOME/.kube/config.old"
+python3 -B scripts/restore/changes.py --identity "$AGE_IDENTITY" "$PREVIOUS_SOURCES" "$SOURCES"
+```
+
+Le code de sortie vaut 0 si tous les contrôles correspondent, 1 si un
+écart est constaté et 2 si la comparaison est incomplète. Les fichiers
+sont comparés par chemin et contenu, sans les métadonnées Git ni les
+permissions. Les contrôles MySQL portent sur les six tables attendues.
+L’égalité de deux relevés ne couvre pas les écritures postérieures.
+Conserver les deux lots et reprendre une capture sous gel autorisé avant
+toute [bascule](rollback.md).
+
+## Première répétition
+
 Le 31 décembre 2026 à 21 h 31 et 21 h 32 UTC, les deux images backend DEV
 ont exécuté les conversions sur des **copies jetables** des archives de
 21 h 09 UTC. Les VM sont restées actives. Aucun lien OIDC n'a été appliqué.

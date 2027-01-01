@@ -1,4 +1,4 @@
-# État vérifié le 1er janvier 2027 à 00 h 58 UTC
+# État vérifié le 1er janvier 2027 à 01 h 15 UTC
 
 Les huit environnements sont synchronisés et sains. Les trois nœuds
 k0s v1.36.4+k0s disposent désormais de 16 Gio chacun. Les trois instances
@@ -32,9 +32,9 @@ du 1er janvier. Les deux images de chaque environnement sont lisibles sur
 GHCR sans identifiants. Leurs empreintes correspondent au déploiement.
 Aucun domaine n'a basculé, aucune identité réelle n'a été rapprochée.
 Les VM CAP et Actif restent les seules sources pour les écritures.
-Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
-sans synchronisation finale. Les sources et [archives](../backup-restore.md)
-ont été conservées.
+Les copies du 31 décembre à 21 h 09 exigent une reprise finale des écritures.
+La [répétition du 1er janvier](../migration/rehearsal.md#écarts-entre-deux-captures)
+a confirmé des écarts sur Actif. Les deux lots privés ont été conservés.
 
 ## Supervision en service
 
