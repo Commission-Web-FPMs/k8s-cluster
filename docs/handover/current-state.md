@@ -42,16 +42,27 @@ a confirmé des écarts sur Actif. Les deux lots privés ont été conservés.
 
 ## Supervision en service
 
-[Grafana](https://grafana.web.magellan.fpms.ac.be/) est accessible via
+[Grafana](https://grafana.web.magellan.fpms.ac.be/) et
+[ntfy](https://ntfy.web.magellan.fpms.ac.be/comweb-alertes) utilisent
 Authentik. Les [groupes, les tableaux et les contrôles](../monitoring.md)
 sont documentés. Les deux applications Argo CD de supervision sont saines.
-Les 58 cibles Prometheus, 19 contrôles HTTPS et 21 tableaux sont vérifiés.
+Les 61 cibles Prometheus, 20 contrôles HTTPS et 21 tableaux sont vérifiés.
 Le retour OIDC a échoué avant `641a4a0` pour les comptes sans courriel.
 Une connexion réussie et des requêtes avec session ont été mesurées
 après déploiement du correctif. Aucune identité n’a été modifiée.
 
-Metrics Server reste géré par k0s. Les sept pods de supervision sont prêts,
-les deux SealedSecrets synchronisés et le volume Prometheus lié. La rétention
+Le [tableau des alertes](https://grafana.web.magellan.fpms.ac.be/d/comweb-alerts)
+affiche la livraison par Alertmanager. Sur les 22 règles, 20 passent par
+Alertmanager et deux surveillent le trajet vers lui en local. Les critiques
+arrivent sur ntfy et dans la boîte technique. Les avertissements arrivent
+sur ntfy. Les deux canaux signalent le rétablissement. Les essais du
+1er janvier ont confirmé les réceptions en temps réel, par Web Push sur
+Chrome et dans la boîte de réception, sans modifier un compte personnel.
+Le [guide d’abonnement](../monitoring.md#recevoir-les-alertes) décrit le
+renouvellement quotidien et les limites en cas de panne complète du cluster.
+
+Metrics Server reste géré par k0s. Les neuf pods de supervision sont prêts,
+les six SealedSecrets synchronisés et les trois volumes liés. La rétention Prometheus
 est bornée à 15 jours ou 4 Gio selon le premier seuil atteint. Le volume
 local de 6 Gio conserve les mesures sur un seul nœud. Le [journal](../migration/worklog.md)
 distingue la réduction d’échantillons du gain de place sur disque.

@@ -673,3 +673,80 @@
   le retour à la normale et les deux canaux de secours sont conformes.
   Raccorder Prometheus après vérification de la route et de l’isolation,
   puis contrôler la réception effective des deux canaux en production.
+
+## 2027-01-01 01:41 à 01:56 — ntfy et courriels en production
+
+- Services d4fe7e3, collecte et routage 4511532. Révisions synchronisées,
+  volumes liés et route ntfy acceptée. Les 22 contrôles HTTPS de la route
+  passent. Le serveur interne refuse la lecture anonyme, le jeton émetteur
+  en lecture et l’accès à un autre sujet. Le proxy requiert le groupe du
+  client Authentik et PKCE. Aucun accès public à Alertmanager.
+- [CI de livraison](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53070675768)
+  validée sur SMTP jetable avec refus sans STARTTLS, reprise, regroupement,
+  routage de secours et conservation du cache. Contrôle séparé dans Chrome
+  avec un fournisseur OIDC synthétique sur boucle locale. Le sujet est
+  ajouté automatiquement après connexion, le WebSocket reçoit un message
+  à 390 px et le message reste visible à 1 280 px. Le réglage Web Push
+  apparaît après autorisation. La langue fr-BE se replie sur le français.
+- Test GitOps e333235 limité à une fenêtre absolue entre 01 h 48 et 01 h 52.
+  Deux signaux critiques et un avertissement évalués par Prometheus, reçus
+  par Alertmanager et regroupés en deux incidents. Abonné ntfy connecté
+  avant déclenchement. Réception à 01 h 48 min 58 s (priorité 5) et
+  01 h 49 min 23 s (priorité 2), puis deux résolutions de priorité 2 à
+  01 h 51 min 58 s et 01 h 52 min 23 s. Les quatre messages distincts
+  sont aussi dans le cache. L’alias technique de supervision reçoit un
+  déclenchement critique et un rétablissement, aucun avertissement.
+  Contrôle IMAP en lecture seule limité aux en-têtes du test et à leurs
+  deux identifiants de message distincts. Aucune adresse de membre utilisée.
+- Les profils Chrome jetables ont reçu par Web Push la critique et les
+  deux résolutions. Le premier profil s’est fermé avant l’avertissement
+  initial. Ce cas a été revérifié à 08 h 20. Les abonnements d’essai ont été
+  retirés. Le contrôle a utilisé Chrome sur ordinateur, sans téléphone physique.
+- b906411 retire les deux règles temporaires. Le fichier permanent est
+  identique à 4511532. Les 22 règles sont évaluées sans erreur. Les
+  21 fichiers montés dans Grafana correspondent au dépôt. Les 460 requêtes
+  de panneaux et les 19 sélecteurs donnent 479 résultats finis et non vides.
+
+## 2027-01-01 08:15 à 08:21 — Suivi de la remise et de la rétention
+
+- Après plus de six heures, les 61 cibles et les 20 contrôles HTTPS
+  répondent. Aucun redémarrage imprévu de ntfy ou d’Alertmanager.
+  Trois blocs Prometheus totalisent 2 335 434 échantillons sur 5,53 h,
+  soit environ 2,41 octets par échantillon, index compris. Le débit mesuré
+  sur une heure conduit à une estimation provisoire de 379 Mio sur 15 jours
+  avec le journal et les fragments observés, 473 Mio avec 25 % de marge.
+  Ce calcul repose sur moins de 24 h de blocs. Le filtrage a retiré 94,45 %
+  des échantillons présentés sur dix minutes. Le gain en octets dépend
+  également de la cardinalité et de la compression.
+- Le seuil de rappel Web Push coïncidait avec la suppression des
+  inscriptions. c19c94e l’avance à 20 h pour une expiration à 24 h.
+  Sur quatre inscriptions de laboratoire, une seule déclenche un rappel,
+  l’inscription expirée est retirée. La configuration montée correspond au
+  dépôt et les quatre messages antérieurs survivent au remplacement du pod.
+- Deuxième test ciblé en production via l’API privée d’Alertmanager après
+  redémarrage, sans modification de configuration. L’avertissement et son
+  rétablissement sont tous deux reçus par Web Push dans Chrome et par un
+  abonné ntfy en ligne. Aucun courriel avec cet identifiant. Les deux
+  profils ont retiré leurs abonnements. Bilan cumulé des deux essais,
+  six messages ntfy, deux courriels et aucune tentative en échec.
+- La [sonde externe sur push](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53071012082)
+  a réussi. Aucun événement planifié observé sur la première période.
+  Une exécution à la demande a échoué sur les quatre points à 08 h 16
+  alors que les contrôles locaux réussissaient. Cause non établie.
+  8b24bd5 précise le diagnostic sans afficher de réponse, de cookie ni
+  d’URL de connexion. Il réenregistre le quart d’heure hors du début
+  d’heure. Les essais [sur push](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53112106584)
+  et [à la demande](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53112149194)
+  réussissent à nouveau.
+
+## 2027-01-01 09:09 — Contrôle après livraison
+
+- `root`, `monitoring-identity` et `monitoring` synchronisés sur 8b24bd5,
+  sains et dernière opération réussie. La [CI](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53112106599)
+  passe. Les 22 règles sont inactives. Les compteurs de Prometheus et
+  d’Alertmanager ne signalent aucune alerte perdue ni notification abandonnée.
+  Les six messages d’essai sont présents dans le cache de ntfy.
+- Le workflow de sonde publique est actif sur la branche principale. Aucun
+  passage planifié observé dans l’API avant 09 h 09. Réactivation de ce
+  seul workflow alors qu’aucune exécution n’était en cours. Les contrôles
+  internes fonctionnent indépendamment de ce déclencheur.

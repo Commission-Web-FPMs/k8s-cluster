@@ -44,6 +44,9 @@ Voir [l’état vérifié](../handover/current-state.md) pour les révisions en 
 La [supervision](../monitoring.md) est en ligne. Les 21 tableaux Grafana
 couvrent les applications, les environnements et les services du cluster.
 Une connexion OIDC aboutie a été observée après le correctif `641a4a0`.
+Les [notifications](../monitoring.md#recevoir-les-alertes) utilisent ntfy et
+la boîte technique de la Commission. Les déclenchements et les rétablissements
+ont été vérifiés en production avec des signaux de test.
 
 Les [quatre dernières publications](../repositories.md#publications-automatiques)
 de CAP et Actif ont abouti automatiquement sur les branches main et develop.

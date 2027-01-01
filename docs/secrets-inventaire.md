@@ -12,6 +12,7 @@
 | PostgreSQL de carte-fede main | [postgresql-credentials](../manifests/projects/carte-fede/postgresql-credentials.md) |
 | Signature des sessions de carte-fede main | [backend-credentials](../manifests/projects/carte-fede/backend-credentials-main.md) |
 | Grafana et client OIDC Authentik | [grafana-authentik](../manifests/monitoring/credentials/README.md) |
+| Notifications, Web Push et relais SMTP | [ntfy-authentik, ntfy-service et alertmanager-delivery](../manifests/monitoring/credentials/README.md#ntfy-oauth2-proxy-et-alertmanager) |
 
 ## Ajouter un secret
 

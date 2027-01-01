@@ -2,6 +2,11 @@
 
 ## Disponibilité et stockage
 
+- La [sonde externe](../monitoring.md#recevoir-les-alertes) fonctionne sur
+  push et à la demande. Au 1er janvier à 09 h 09 UTC, aucun départ planifié
+  n’était visible dans GitHub Actions. Ne pas compter sur cette sonde pour
+  garantir une notification en cas de perte de tout le cluster.
+
 - [Incident 0011](../incidents/INCIDENT-0011-noeuds.md). Lors des démarrages
   concurrents, la pression disque a dépassé 90 % et des nœuds ont perdu leur
   bail. La disponibilité de l'API d'administration, le statut synthétique

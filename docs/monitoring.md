@@ -177,9 +177,14 @@ conserve la paire de clés Web Push.
 `AlertmanagerIndisponible` et `TransmissionAlertesPerdue` restent visibles
 uniquement dans Grafana car leur propre chemin de diffusion est en cause.
 Si Prometheus s’arrête, ses règles cessent d’être évaluées. La
-[sonde GitHub Actions](../.github/workflows/monitoring-external.yaml) lance
-quatre contrôles HTTPS depuis l’extérieur du cluster tous les quarts d’heure
-et à la demande. Elle dispose uniquement de l’accès en lecture au dépôt.
+[sonde GitHub Actions](../.github/workflows/monitoring-external.yaml) effectue
+quatre contrôles HTTPS depuis l’extérieur du cluster. Le dépôt demande un
+lancement toutes les quinze minutes et autorise un lancement manuel.
+GitHub peut [retarder ou omettre des passages](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Dans ce dépôt public, 60 jours sans activité peuvent désactiver la planification.
+Vérifier les [exécutions planifiées](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/workflows/monitoring-external.yaml?query=event%3Aschedule)
+séparément des exécutions sur push et à la demande. La sonde dispose
+uniquement de l’accès en lecture au dépôt.
 En cas d’échec, la [notification GitHub](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
 dépend des préférences du compte chargé de la planification. Elle ne teste
 ni le SMTP ni la réception dans une boîte. Une panne totale du cluster
