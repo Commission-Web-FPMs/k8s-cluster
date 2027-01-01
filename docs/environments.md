@@ -1,6 +1,6 @@
 # Environnements et recette HTTPS
 
-Situation du 31 décembre 2026 à 21 h 59 UTC. Conserver les URL historiques
+Situation du 1er janvier 2027 à 01 h 25 UTC. Conserver les URL historiques
 pour les opérations réelles. Un navigateur doit valider le certificat TLS
 sans exception. Les FQDN temporaires passent par le proxy existant, le
 Gateway public et les HTTPRoutes des namespaces applicatifs.
@@ -23,7 +23,9 @@ Authorization avant transmission au backend. Un compte Authentik doit
 encore être autorisé pour le client, puis associé à un profil métier.
 
 En DEV, un même membre synthétique préexistant a ouvert Actif via Authentik,
-fermé sa session locale puis ouvert CAP sans seconde saisie. Pour les deux
+fermé sa session locale puis ouvert CAP sans seconde saisie. Le test inverse
+CAP puis Actif a réussi après la livraison des [clés d’accès](authentik/connexion.md).
+Pour les deux
 applications le profil a répondu 200, les fonctions administratives 403,
 la déconnexion 200 et le profil après déconnexion 401. Le cookie applicatif
 est limité à l'hôte, Secure, HttpOnly et SameSite=Lax. Fermer la session

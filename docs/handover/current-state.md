@@ -1,4 +1,4 @@
-# État vérifié le 1er janvier 2027 à 01 h 15 UTC
+# État vérifié le 1er janvier 2027 à 01 h 25 UTC
 
 Les huit environnements sont synchronisés et sains. Les trois nœuds
 k0s v1.36.4+k0s disposent désormais de 16 Gio chacun. Les trois instances
@@ -8,9 +8,13 @@ et les [contrôles HTTPS](../environments.md).
 
 [Authentik 2026.8.2](../authentik/README.md) utilise le [thème FPMs](../authentik/theme.md)
 livré par GitOps. Le titre de marque, la langue par défaut, le CSS, les deux
-logos et le favicon sont vérifiés. Les quatre étapes du parcours de connexion
-sont conservées. Son titre natif reste en anglais. La confirmation de courriel
-DEV utilise le modèle FPMs. Aucun envoi réel lors du contrôle.
+logos et le favicon sont vérifiés. La révision `f41c975` ajoute le titre
+français et l’aide. Le [second facteur des administrateurs](../authentik/connexion.md)
+précède la session sur les deux parcours, avec ou sans clé d’accès.
+Les appartenances sont identiques avant et après le déploiement.
+Les deux sauvegardes du SSO ont été restaurées en environnement isolé.
+La confirmation de courriel DEV utilise le modèle FPMs. Aucun envoi réel
+lors du contrôle.
 
 | Application | Code actif | Chart actif | Situation |
 |---|---|---|---|

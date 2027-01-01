@@ -636,3 +636,26 @@
 - Le relais SMTP commun accepte STARTTLS et l’authentification de la
   boîte technique. La vérification IMAP en lecture seule permet de
   rechercher exclusivement les identifiants de test. Aucun envoi à ce stade.
+
+## 2027-01-01 01:25 UTC — SSO partagé et retour dans les applications
+
+- [Révision f41c975](https://github.com/Commission-Web-FPMs/k8s-cluster/commit/f41c97549797ef294a0237cd35eeb829f3a2cd9b)
+  synchronisée à 01 h 23 UTC. Les trois Jobs PostSync sont terminés.
+  La [CI sur main](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53068579301)
+  passe. La ConfigMap de connexion correspond au fichier versionné.
+  Les deux parcours appliquent le contrôle administratif avant la session.
+- L’API publique confirme le titre, le français, l’aide et les deux
+  demandes WebAuthn. Un formulaire ouvert avant le déploiement conservait
+  le choix initial. Le bouton de clé est visible sur un nouveau parcours
+  lancé depuis CAP DEV. La grille du pied de page contraint le lien d’aide
+  sur téléphone. Préparer une correction du thème.
+- Le compte fictif a ouvert les deux applications en DEV avec une seule
+  saisie, obtenu le refus des fonctions administratives, puis fermé
+  chaque session locale. Les protections MAIN, les 406 lectures d’images
+  et les neuf états de poste sur chaque hôte Actif sont conformes.
+  Aucun accès réel créé ou modifié par ce test.
+- Restauration isolée de la sauvegarde chiffrée prise après livraison.
+  L’inventaire concorde. Le rapport privé confirme que les appartenances
+  aux groupes sont identiques avant et après. Les changements antérieurs
+  nécessitent une validation distincte. Les contrôles des dix historiques
+  Git ne retrouvent aucune des archives privées comparées.
