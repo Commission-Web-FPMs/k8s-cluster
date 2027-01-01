@@ -15,7 +15,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: provision
-          image: ghcr.io/goauthentik/server:2026.8.2
+          image: ghcr.io/goauthentik/server:2026.8.2@sha256:ff8489a5af4f4fe415ffd180a8e3c10b120bc2592d13d79dac050d977f7b9ecd
           command:
             - ak
             - shell
@@ -32,6 +32,9 @@ spec:
               if not importer.apply():
                   raise RuntimeError('Application du blueprint GitOps échouée. Consulter Authentik.')
               print('Blueprint GitOps appliqué avec succès.')
+              from pathlib import Path
+              theme = Path('/fpms/brand.py')
+              exec(compile(theme.read_text(), str(theme), 'exec'), {})
           envFrom:
             - secretRef:
                 name: authentik-secret
@@ -55,6 +58,12 @@ spec:
             limits:
               memory: 1Gi
           volumeMounts:
+            - name: fpms-brand
+              mountPath: /fpms
+              readOnly: true
+            - name: fpms-emails
+              mountPath: /templates/email/fpms
+              readOnly: true
             - name: blueprints
               mountPath: /blueprints/git
               readOnly: true
@@ -65,6 +74,12 @@ spec:
               mountPath: /config/carte-fede
               readOnly: true
       volumes:
+        - name: fpms-brand
+          configMap:
+            name: authentik-fpms-brand
+        - name: fpms-emails
+          configMap:
+            name: authentik-fpms-emails
         - name: blueprints
           configMap:
             name: authentik-blueprints

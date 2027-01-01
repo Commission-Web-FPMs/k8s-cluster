@@ -1,0 +1,21 @@
+name: Authentik theme integration
+on:
+  push:
+    paths:
+      - manifests/authentik/theme/**
+      - scripts/authentik-theme/**
+      - .github/workflows/theme.yaml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts/authentik-theme
+      - name: Verify native templates, signed files, idempotency and rollback
+        run: bash scripts/authentik-theme/integration.sh

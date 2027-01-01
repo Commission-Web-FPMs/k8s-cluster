@@ -1,0 +1,55 @@
+# Isolated test of the actual Authentik version. No published ports or persistent database.
+x-authentik: &authentik
+  image: ghcr.io/goauthentik/server:2026.8.2@sha256:ff8489a5af4f4fe415ffd180a8e3c10b120bc2592d13d79dac050d977f7b9ecd
+  environment:
+    AUTHENTIK_SECRET_KEY: ${TEST_KEY:?}
+    AUTHENTIK_POSTGRESQL__HOST: database
+    AUTHENTIK_POSTGRESQL__USER: authentik
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__PASSWORD: ${TEST_DB:?}
+    AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+  depends_on:
+    database:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "ak", "healthcheck"]
+    interval: 10s
+    start_period: 6m
+    retries: 5
+  volumes:
+    - ../../manifests/authentik/theme/files:/fpms:ro
+    - ../../manifests/authentik/theme/brand.py:/tests/brand.py:ro
+    - ./verify.py:/tests/verify.py:ro
+    - ../../manifests/authentik/theme/files/email:/templates/email/fpms:ro
+    - ../../manifests/authentik/theme/files/logo-light.svg:/data/media/public/fpms/logo-light.svg:ro
+    - ../../manifests/authentik/theme/files/logo-dark.svg:/data/media/public/fpms/logo-dark.svg:ro
+    - ../../manifests/authentik/theme/files/favicon.svg:/data/media/public/fpms/favicon.svg:ro
+services:
+  database:
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${TEST_DB:?}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "authentik"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  server:
+    <<: *authentik
+    command: server
+  worker:
+    <<: *authentik
+    command: worker
+  internal-http:
+    image: alpine/socat@sha256:c20bdf9720e300a0bf4995b28f795e45ff76ad1ad154a659e8e5f4e8e91e9ef6
+    command: ["TCP-LISTEN:80,fork,reuseaddr", "TCP:server:9000"]
+    networks:
+      default:
+        aliases: [authentik-server.authentik.svc.cluster.local]
+networks:
+  default:
+    internal: true

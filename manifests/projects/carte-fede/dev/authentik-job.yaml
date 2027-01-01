@@ -46,6 +46,9 @@ spec:
             cpu: 500m
             memory: 384Mi
         volumeMounts:
+        - name: fpms-emails
+          mountPath: /templates/email/fpms
+          readOnly: true
         - name: dev-blueprint
           mountPath: /blueprints/dev
           readOnly: true
@@ -62,6 +65,9 @@ spec:
           mountPath: /secrets/dev-smtp
           readOnly: true
       volumes:
+      - name: fpms-emails
+        configMap:
+          name: authentik-fpms-emails
       - name: dev-blueprint
         configMap:
           name: carte-fede-dev-authentik-blueprint
