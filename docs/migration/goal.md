@@ -15,6 +15,9 @@
 - Ajouter la [supervision GitOps](../monitoring.md) avec Metrics Server,
   Prometheus et Grafana, des tableaux adaptés aux applications et au cluster,
   un stockage borné et un accès limité par groupes Authentik.
+- Acheminer les alertes et les rétablissements par ntfy auto-hébergé et par
+  courriel pour les incidents critiques. Protéger la consultation par
+  Authentik, sceller les secrets et vérifier la remise en production.
 - Présenter les vrais contenus publics en DEV. Utiliser les copies restaurées
   dans les MAIN protégés, sans transfert du trafic ni des écritures courantes.
 - La republication des nouveaux documents et médias de la vitrine est limitée

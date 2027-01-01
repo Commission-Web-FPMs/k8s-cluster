@@ -619,3 +619,20 @@
   de sécurité pour un administrateur déjà équipé. Les deux Jobs du rendu
   Kustomize ont passé l’admission serveur sans écriture. Contrôler ensuite
   le SSO partagé et les clients DEV selon le [guide](../authentik/connexion.md).
+
+## 2027-01-01 01:28 UTC — Préparation des notifications
+
+- À 01 h 19 UTC, Prometheus évaluait les 19 règles toutes les minutes.
+  Aucun Alertmanager découvert, aucune alerte active. Les 21 tableaux
+  montés correspondaient aux fichiers de Git. Les 433 requêtes et les
+  19 sélecteurs avaient renvoyé des résultats finis. Deux lectures du port
+  de métriques du serveur Authentik avaient échoué, sans échec des sondes
+  publiques correspondantes. Un HTTP 503 d’Actif DEV coïncidait avec le
+  remplacement du backend unique. Le passage suivant a réussi.
+- Le mandat inclut désormais les notifications. Préparer deux volumes
+  locaux indépendants pour la déduplication et les abonnements, sans
+  modifier le volume Prometheus. Autoriser la résolution DNS des deux
+  nouveaux composants. Les autres flux restent interdits par défaut.
+- Le relais SMTP commun accepte STARTTLS et l’authentification de la
+  boîte technique. La vérification IMAP en lecture seule permet de
+  rechercher exclusivement les identifiants de test. Aucun envoi à ce stade.

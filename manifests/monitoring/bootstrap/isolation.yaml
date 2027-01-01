@@ -19,7 +19,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [grafana, prometheus, blackbox-exporter]
+        values: [grafana, prometheus, blackbox-exporter, alertmanager, ntfy]
   policyTypes: [Egress]
   egress:
     - to:
