@@ -53,7 +53,7 @@
   la liste nominative identifiés lors de la comparaison restent exclus des
   nouveaux imports. Des versions antérieures peuvent déjà contenir des
   noms ou des images identiques. Ne pas réécrire ces historiques.
-- Les premières publications CAP et Actif ont demandé un lancement
-  explicite de la CI. Avant toute relance, confronter le SHA, l'événement,
-  les branches d'images et la révision en service. Les anciens incidents
-  de publication et de restauration figurent dans [le registre](../incidents/README.md).
+- Les [quatre promotions du 1er janvier](../repositories.md#publications-automatiques)
+  se sont déclenchées automatiquement. La cause des premiers lancements
+  manquants reste inconnue. Avant toute relance, confronter le SHA, l’événement,
+  les branches d’images et la révision en service selon le [registre](../incidents/README.md).

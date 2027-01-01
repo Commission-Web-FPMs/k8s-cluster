@@ -13,6 +13,25 @@ du code assaini et des images. Aucun secret opérationnel n'a été transmis à 
 | CAP | [site-cap](https://github.com/Commission-Web-FPMs/site-cap) | [site-cap-deployment](https://github.com/Commission-Web-FPMs/site-cap-deployment) | code 5e46e22, chart 385a281 |
 | Actif | [site-actif](https://github.com/Commission-Web-FPMs/site-actif) | [site-actif-deployment](https://github.com/Commission-Web-FPMs/site-actif-deployment) | code b057949, chart 3d5caa6 |
 
+## Publications automatiques
+
+Le 1er janvier, les quatre pushes sur les branches de livraison ont produit
+un événement `push`, vérifié les fichiers et les tests, publié les deux
+images et mis à jour les empreintes. Argo CD a déployé chaque paire.
+Les révisions DEV et MAIN désignent les commits de la branche portant les
+empreintes dans le dépôt de code. Les liens ouvrent les exécutions de la CI.
+
+| Projet | Code | DEV | MAIN de recette |
+| --- | --- | --- | --- |
+| CAP | `289da52` | [b694915](https://github.com/Commission-Web-FPMs/site-cap/actions/runs/53063212183) | [eb7e1d7](https://github.com/Commission-Web-FPMs/site-cap/actions/runs/53063753316) |
+| Actif | `73b8634` | [80a6ae5](https://github.com/Commission-Web-FPMs/site-actif/actions/runs/53064205451) | [aff9e16](https://github.com/Commission-Web-FPMs/site-actif/actions/runs/53064771283) |
+
+Les autres branches de travail exécutent les contrôles sans publication
+d’images. Pour éviter une fuite avant le passage en CI, exécuter localement
+`python3 -B .github/review_files.py` sur l’index de chaque dépôt applicatif,
+puis `python3 -B .github/review_files.py --since origin/develop` sur les commits
+de la branche issue de develop. La CI seule arrive après le push.
+
 ## Origines et séparation des données
 
 CAP reprend le code de [site-cap](https://github.com/theau-pauwels/site-cap)

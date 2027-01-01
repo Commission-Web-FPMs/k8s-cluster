@@ -558,3 +558,24 @@
   trois panneaux de volume et de filtrage sur dix minutes glissantes.
   Essais promtool à cadences mixtes, fenêtre partielle, vide et sans
   échantillon proposé. Le rendu passe l’admission serveur sans écriture.
+
+## 2027-01-01 01:04 UTC — CAP, Actif et sauvegarde du SSO
+
+- Les [quatre publications](../repositories.md#publications-automatiques)
+  de CAP et Actif ont réussi automatiquement. Les empreintes des huit images
+  publiques, les branches de promotion et les déploiements concordent.
+  Les deux frontends de chaque environnement occupent des nœuds distincts.
+- [CAP](../applications/site-cap.md) conserve les commandes annulées et limite
+  la vérification des cartes. Les 17 tests passent sur SQLite et PostgreSQL.
+  [Actif](../applications/site-actif.md) conserve les événements anciens et
+  vérifie les autorisations avant notification. Les 20 tests et le scénario
+  MySQL passent. Le premier démarrage MySQL en bac à sable a échoué.
+  La reprise locale a utilisé un socket privé sans réseau.
+- Les contrôles HTTPS, les 406 images du catalogue sur les deux hôtes,
+  les neuf états de poste et les vérifications en lecture seule des copies
+  de recette sont conformes. Les écritures restent sur les VM.
+- Le responsable a validé le titre français, le lien d’aide commun, les clés
+  d’accès facultatives et un second facteur obligatoire pour les administrateurs.
+  La sauvegarde chiffrée préalable du SSO a été restaurée sans réseau.
+  L’inventaire des relations et les décomptes correspondent. Les essais de
+  connexion commencent sur une installation isolée avec des comptes fictifs.

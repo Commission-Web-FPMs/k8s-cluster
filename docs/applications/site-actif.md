@@ -7,6 +7,18 @@ Le service historique continue à enregistrer les changements sur la VM.
 **Un instantané restauré ne suffit pas pour reprendre le trafic.** La date
 de capture et la source des états doivent rester visibles pendant la recette.
 
+## Collecte et historique depuis le 1er janvier
+
+La [livraison automatique](../repositories.md#publications-automatiques)
+ajoute la vérification des autorisations au moment de la notification
+et une procédure de création d’un profil membre déjà validé côté SSO.
+Elle conserve les abonnements existants. Les 20 tests sur données
+synthétiques et le scénario MySQL en CI couvrent notamment l’exclusion
+entre collecteurs, les doublons, les erreurs, les refus et le transport SMTP.
+Le test MySQL local a d’abord échoué à l’initialisation dans le bac à sable,
+puis abouti sur socket privée, réseau désactivé. Les copies de recette
+restent isolées des agents, de Firebase et du courrier sortant.
+
 ## Retour à la présentation d’origine
 
 La [révision 536785f4](https://github.com/Commission-Web-FPMs/site-actif/commit/536785f4ef3b066bcca678a08bfc4056c6a2b581)
@@ -121,8 +133,9 @@ du site ne reconfigure aucun agent.
 1. Un agent peut envoyer un `POST /api/pcs/heartbeat` avec `X-PC-Token` ou
    un jeton Bearer. Le corps JSON comprend `pc_id` ou `id`, `statut` ou
    `status`, `last_seen` ou `lastSeen` et éventuellement `user`. Conserver
-   l’horodatage UTC d’origine. Un signal sans heure exploitable peut prendre
-   l’heure de réception. Ne jamais archiver la réponse dans les logs publics.
+   l’horodatage UTC d’origine. Seul un agent direct peut omettre l’heure et
+   utiliser celle de réception. Un horodatage invalide ou en avance de plus
+   de cinq minutes est refusé. Ne jamais publier les réponses des agents.
    La protection Basic de MAIN empêche d’utiliser simultanément un Bearer. Ne pas utiliser cette
    route de recette comme cible des agents.
 2. En exploitation, la boucle Firebase peut lire une liste JSON depuis
@@ -141,11 +154,11 @@ du site ne reconfigure aucun agent.
 Dans le frontend étudié, un signal de plus de deux minutes apparaît hors
 ligne en mode normal ou en direct. Les exemples statiques ignorent cette limite.
 Contrôler l’heure de capture avant de diagnostiquer une panne générale.
-**Risque de suppression** si `PC_PURGE_ENABLED` est activé. À l’ingestion,
-la purge peut supprimer les sessions closes et événements au-delà de
-`PC_EVENT_RETENTION_DAYS` (548 jours par défaut). Le délai pour les états
-des postes correspond à la rétention configurée, plafonnée à 70 jours.
-Valider la rétention et la sauvegarde avant activation.
+L’ingestion ne supprime plus de données, y compris si l’ancien réglage
+`PC_PURGE_ENABLED` subsiste. Depuis le répertoire backend, exécuter
+`FIREBASE_SYNC_ENABLED=false flask --app wsgi retention-report` pour compter
+les éléments anciens sans les effacer. Toute politique de suppression
+nécessite une décision distincte.
 
 ## Accès et secrets
 

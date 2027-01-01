@@ -15,6 +15,22 @@ Le [dépôt CAP de la Commission](https://github.com/Commission-Web-FPMs/site-ca
 
 La première livraison du 31 décembre 2026 utilise [5e46e22](https://github.com/Commission-Web-FPMs/site-cap/commit/5e46e2204355ff30c1d6f6d8fdb5dd0e61c69768) et le [chart 385a281](https://github.com/Commission-Web-FPMs/site-cap-deployment/commit/385a2811113e6e724dc9bf6eed73a94b4025557c). La révision [b4a070c sur develop](https://github.com/Commission-Web-FPMs/site-cap/commit/b4a070ccd5ac224ac047f1537987d1ef2d13d069) revoit l’interface mobile, la recherche, la pagination, le panier, les formulaires et les écrans de gestion. Consulter les révisions effectivement servies avant de tester une fonction.
 
+### Conservation des commandes et vérification des cartes
+
+La [livraison du 1er janvier](../repositories.md#publications-automatiques)
+conserve la commande et son contenu lorsqu’un membre annule après confirmation.
+Le serveur vérifie le propriétaire, le statut en attente, l’absence d’archivage
+et l’activation des écritures. L’annulation répétée conserve le même résultat.
+Un administrateur doit restaurer une archive avant de la modifier.
+La fiche personnelle affiche le QR à la demande. Une carte invalide ou
+désactivée ne présente aucun renseignement nominatif. Ne jamais journaliser
+le paramètre de vérification.
+
+Les 17 tests passent sur SQLite et PostgreSQL isolé. Les contrôles HTTPS
+de DEV confirment les refus anonymes sur les commandes et les annulations,
+le message de carte invalide, les réponses privées sans cache et l’accès au
+catalogue. MAIN conserve son accès protégé et sa copie en lecture seule.
+
 ### Retour à la présentation d’origine
 
 La [révision 9ba8ab0](https://github.com/Commission-Web-FPMs/site-cap/commit/9ba8ab08dc37b4904232ba13b0db5c41385d1bc0)

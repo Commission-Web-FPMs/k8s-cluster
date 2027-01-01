@@ -1,13 +1,13 @@
 # Incidents de migration
 
-Les constats ci-dessous datent du **31 décembre 2026**. Les heures sont en UTC. DEV et MAIN désignent ici des environnements de recette. Les contrôles portent sur les hôtes temporaires du cluster. Ils ne valident ni la bascule des domaines historiques ni l’ouverture des écritures de production.
+Les premiers constats datent du **31 décembre 2026**. Les heures sont en UTC. DEV et MAIN désignent ici des environnements de recette. Les contrôles portent sur les hôtes temporaires du cluster. Ils ne valident ni la bascule des domaines historiques ni l’ouverture des écritures de production.
 
 ## Trouver la fiche par symptôme
 
 | Symptôme | État au dernier contrôle | Action à privilégier |
 | --- | --- | --- |
 | [0001 · GitHub refuse la clé de déploiement avec HTTP 422](INCIDENT-0001-cles-github.md) | Livraison validée avec deux sources Argo CD | Conserver les permissions de l’organisation et comparer les deux révisions. |
-| [0002 · Push sans lancement visible du build](INCIDENT-0002-promotions.md) | Contournement manuel vérifié, cause ouverte | Vérifier le dernier événement, le SHA visé et l’absence de tâche active avant toute relance. |
+| [0002 · Push sans lancement visible du build](INCIDENT-0002-promotions.md) | Quatre promotions automatiques vérifiées, cause initiale ouverte | Vérifier le dernier événement, le SHA visé et l’absence de tâche active avant toute relance. |
 | [0003 · Volumes en attente et synchronisation bloquée](INCIDENT-0003-stockage.md) | Quatre PVC liés, un seul nœud de stockage | Vérifier le consommateur de la première vague et préserver les volumes. |
 | [0004 · Rôle CAP en erreur ou contrôle SQL ambigu](INCIDENT-0004-postgresql-cap.md) | Les deux bases initiales sont isolées | Relire les conditions CNPG et vérifier chaque paire rôle/base. |
 | [0005 · Pod de laboratoire rejeté avant import](INCIDENT-0005-laboratoires.md) | Rejeu réussi dans des namespaces dédiés | Examiner le namespace écrit dans le manifeste rendu. |

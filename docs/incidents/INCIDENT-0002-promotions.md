@@ -1,6 +1,6 @@
 # INCIDENT-0002 — Push sans lancement visible de la construction
 
-**Statut au 31 décembre 2026.** Les premières livraisons ont réussi après déclenchement manuel. La cause de l’absence de lancement automatique reste à établir.
+**Statut au 1er janvier 2027.** Les [quatre dernières livraisons](../repositories.md#publications-automatiques) ont abouti sur des événements `push`, en DEV puis en MAIN. Les huit empreintes GHCR concordent avec les images déployées. La cause des premiers lancements manquants reste à établir.
 
 ## Contexte et symptômes
 
@@ -50,6 +50,6 @@ Le [contrôle du prix sur CAP](INCIDENT-0008-prix-cap.md) distingue la réussite
 
 ## Prévention et retour arrière
 
-Vérifier le prochain push ordinaire sur DEV, en conservant l’événement et l’heure du lancement. Un succès de `workflow_dispatch` ne valide pas le déclencheur `push`. Si le nouveau couple d’images régresse, suspendre les promotions, rétablir par un nouveau commit le dernier `image.yaml` compatible avec le schéma et contrôler les deux images après synchronisation.
+À chaque livraison, vérifier l’événement et l’heure du lancement. Un succès de `workflow_dispatch` ne valide pas le déclencheur `push`. Si le nouveau couple d’images régresse, suspendre les promotions, rétablir par un nouveau commit le dernier `image.yaml` compatible avec le schéma et contrôler les deux images après synchronisation.
 
 Les workflows [CAP](https://github.com/Commission-Web-FPMs/site-cap/blob/develop/.github/workflows/build.yml) et [Actif](https://github.com/Commission-Web-FPMs/site-actif/blob/develop/.github/workflows/build.yml) sont associés au [lot GitOps 0ed9fe5](https://github.com/Commission-Web-FPMs/k8s-cluster/commit/0ed9fe501cef6d1cfd629d821111733eb7125992). Aucune correction permanente du déclencheur n’est démontrée.

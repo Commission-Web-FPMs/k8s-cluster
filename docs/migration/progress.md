@@ -1,4 +1,4 @@
-# Avancement au 1er janvier 2027 à 00 h 41 UTC
+# Avancement au 1er janvier 2027 à 00 h 58 UTC
 
 Chaque statut qualifie le travail de la colonne. Un MAIN déployé peut
 rester différent de la production. [URL et vérifications](../environments.md).
@@ -22,8 +22,8 @@ Les [historiques privés](../repositories.md), les [restaurations](../backup-res
 et les [imports](rehearsal.md) ont été contrôlés. Les domaines historiques
 restent en service. Les builds principaux de CAP et Actif ont nécessité
 workflow_dispatch. Les empreintes sont ensuite promues par CI et Argo CD.
-Le déclenchement sur push est rétabli sur les branches de travail.
-Vérifier la publication sur les deux branches de livraison.
+La publication sur push est VALIDATED sur les quatre branches de livraison
+CAP et Actif. Voir les [preuves de livraison](../repositories.md#publications-automatiques).
 Le [thème FPMs](../authentik/theme.md) est DEPLOYED et vérifié sur le SSO partagé.
 Voir le [journal](worklog.md), les [incidents](../incidents/README.md)
 et les [prochaines actions](../handover/next-actions.md).

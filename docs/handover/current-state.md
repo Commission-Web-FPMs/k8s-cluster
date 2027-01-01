@@ -1,4 +1,4 @@
-# État vérifié le 1er janvier 2027 à 00 h 41 UTC
+# État vérifié le 1er janvier 2027 à 00 h 58 UTC
 
 Les huit environnements sont synchronisés et sains. Les trois nœuds
 k0s v1.36.4+k0s disposent désormais de 16 Gio chacun. Les trois instances
@@ -18,16 +18,18 @@ DEV utilise le modèle FPMs. Aucun envoi réel lors du contrôle.
 | Carte Fédé DEV | b1ecff56 | 00fcae45 | SSO de développement isolé |
 | Site Fédé MAIN | 92a6670 | e452a64 | Présentation d’origine, deux réplicas prêts, Vercel conservé |
 | Site Fédé DEV | 1947af0 | c82a55c | 32 pages vérifiées, 9 PDF, alias et responsive |
-| CAP MAIN | 9ba8ab0 | cc1bea6 | Présentation d’origine, copie protégée en lecture seule |
-| CAP DEV | 9ba8ab0 | 69d49f9 | 25 pages contrôlées, dépendance à CNPG |
-| Actif MAIN | 536785f4 | 4b8933d | Copie MySQL vérifiée, accès protégé en lecture seule |
-| Actif DEV | 536785f4 | e671fea | Neuf postes, volume mysql-b vérifié |
+| CAP MAIN | 289da52 | cc1bea6 | Copie protégée en lecture seule, images eb7e1d7 |
+| CAP DEV | 289da52 | 69d49f9 | 25 pages, historique des annulations, images b694915 |
+| Actif MAIN | 73b8634 | 4b8933d | Copie MySQL protégée en lecture seule, images aff9e16 |
+| Actif DEV | 73b8634 | e671fea | Neuf postes, volume mysql-b vérifié, images 80a6ae5 |
 
 CAP et Actif utilisent chacun deux clients OIDC, deux namespaces, des secrets
 et des volumes distincts. Les quatre volumes initiaux sont sur un seul nœud.
 Actif DEV utilise un second volume sur un autre nœud. L’original est conservé. Les
 versions sont épinglées par digest dans les branches images. Le [journal](../migration/worklog.md)
-donne les tests de restauration et les déclenchements manuels des CI.
+donne les tests de restauration et les quatre publications automatiques
+du 1er janvier. Les deux images de chaque environnement sont lisibles sur
+GHCR sans identifiants. Leurs empreintes correspondent au déploiement.
 Aucun domaine n'a basculé, aucune identité réelle n'a été rapprochée.
 Les VM CAP et Actif restent les seules sources pour les écritures.
 Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
