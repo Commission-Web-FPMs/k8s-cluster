@@ -458,3 +458,31 @@
   Grafana, dont le nombre de tableaux. Le réglage initial de 30 minutes
   laissait le compteur à zéro après le démarrage. Contrôler à nouveau
   l’accès et le compteur après remplacement du pod par Argo CD.
+
+## 1er janvier 2027 · 00 h 37 UTC · Reprise des quatre sites et thème Authentik
+
+- L'[incident 0011](../incidents/INCIDENT-0011-noeuds.md) consigne les
+  échecs de synchronisation, les bascules PostgreSQL automatiques, la
+  suspension des seules API et bases de recette, puis le passage à 16 Gio
+  par VM. Les six déploiements sont revenus à un réplica. Les cinq volumes
+  sont liés. Vérifier les écritures contemporaines des bascules avant toute
+  opération de production. Les anciens systèmes et les données sont conservés.
+- Les contrôles après reprise ont vérifié Actif MAIN en lecture seule et
+  Actif DEV par comparaison SQL, puis les relations CAP et les accès aux
+  fichiers. Les 203 images de chaque catalogue et neuf postes de chaque
+  Actif répondent. Les deux MAIN de recette refusent les accès anonymes.
+  Les quatre démarrages de connexion OIDC atteignent les clients attendus.
+- Le premier essai du thème en laboratoire a détecté le retour du titre
+  natif du flux. Après correction, la
+  [CI sur main](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53062368839)
+  vérifie l’application répétée et le retour arrière. Les deux Jobs PostSync
+  de `f1c1d30` ont réussi. L’API et les ressources servies correspondent au
+  paquet contrôlé. Vérification du formulaire à 320, 390 et 1 280 pixels,
+  boutons en français et titre de flux natif en anglais. Le modèle de
+  confirmation DEV est référencé, sans envoi de courriel ni changement de
+  méthode de connexion, de droits ou de session des utilisateurs.
+- `2ae78a1` publie les guides et contrôles hors ligne après revue des
+  champs sensibles. Les 13 tests de revue et les sept tests du thème
+  passent. Les relevés détaillés, les sauvegardes et les décisions par
+  personne restent privés. Aucune fusion n'est autorisée par les seuls
+  rapprochements techniques.

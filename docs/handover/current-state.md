@@ -1,10 +1,16 @@
-# État vérifié le 31 décembre 2026 à 22 h 54 UTC
+# État vérifié le 1er janvier 2027 à 00 h 37 UTC
 
-Cluster k0s v1.36.4+k0s de trois nœuds, trois instances CNPG, Argo CD 10.8.0,
-Authentik 2026.8.2. Les huit applications étaient synchronisées et saines
-à 21 h 59. Depuis, l’incident de disponibilité est en cours. Les révisions
-ci-dessous sont celles observées dans les pods. Vérifier les EndpointSlices,
-les [accès HTTPS](../environments.md) et les dépendances avant toute recette.
+Les huit environnements sont synchronisés et sains. Les trois nœuds
+k0s v1.36.4+k0s disposent désormais de 16 Gio chacun. Les trois instances
+PostgreSQL répondent. Les deux réplicas asynchrones ont un écart de rejeu
+nul au contrôle. Voir [l’incident et les vérifications](../incidents/INCIDENT-0011-noeuds.md)
+et les [contrôles HTTPS](../environments.md).
+
+[Authentik 2026.8.2](../authentik/README.md) utilise le [thème FPMs](../authentik/theme.md)
+livré par GitOps. Le titre de marque, la langue par défaut, le CSS, les deux
+logos et le favicon sont vérifiés. Les quatre étapes du parcours de connexion
+sont conservées. Son titre natif reste en anglais. La confirmation de courriel
+DEV utilise le modèle FPMs. Aucun envoi réel lors du contrôle.
 
 | Application | Code actif | Chart actif | Situation |
 |---|---|---|---|
@@ -12,14 +18,14 @@ les [accès HTTPS](../environments.md) et les dépendances avant toute recette.
 | Carte Fédé DEV | b1ecff56 | 00fcae45 | SSO de développement isolé |
 | Site Fédé MAIN | 92a6670 | e452a64 | Présentation d’origine, deux réplicas demandés, Vercel conservé |
 | Site Fédé DEV | 1947af0 | c82a55c | 32 pages vérifiées, 9 PDF, alias et responsive |
-| CAP MAIN | 9ba8ab0 | 8bbd200 | Présentation d’origine, copie protégée en lecture seule |
-| CAP DEV | 9ba8ab0 | 385a281 | 25 pages contrôlées, dépendance à CNPG |
-| Actif MAIN | 536785f4 | def0eff | Cinq pages protégées, reprise MySQL à vérifier |
-| Actif DEV | 536785f4 | 6cd8d41 | Présentation d’origine, reprise MySQL en cours |
+| CAP MAIN | 9ba8ab0 | cc1bea6 | Présentation d’origine, copie protégée en lecture seule |
+| CAP DEV | 9ba8ab0 | 69d49f9 | 25 pages contrôlées, dépendance à CNPG |
+| Actif MAIN | 536785f4 | 4b8933d | Copie MySQL vérifiée, accès protégé en lecture seule |
+| Actif DEV | 536785f4 | e671fea | Neuf postes, volume mysql-b vérifié |
 
 CAP et Actif utilisent chacun deux clients OIDC, deux namespaces, des secrets
 et des volumes distincts. Les quatre volumes initiaux sont sur un seul nœud.
-Un second volume a été réservé sur un autre nœud pour Actif DEV. Les
+Actif DEV utilise un second volume sur un autre nœud. L’original est conservé. Les
 versions sont épinglées par digest dans les branches images. Le [journal](../migration/worklog.md)
 donne les tests de restauration et les déclenchements manuels des CI.
 Aucun domaine n'a basculé, aucune identité réelle n'a été rapprochée.
@@ -28,7 +34,11 @@ Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
 sans synchronisation finale. Les sources et [archives](../backup-restore.md)
 ont été conservées.
 
-## Supervision et disponibilité à 22 h 27 UTC
+## Relevés antérieurs du 31 décembre 2026
+
+Ces observations datées précèdent la reprise décrite ci-dessus.
+
+### Supervision et disponibilité à 22 h 27 UTC
 
 Socle 4a5a8a3 appliqué. Après trois interruptions du nœud de stockage,
 Metrics Server mesure les trois nœuds de nouveau prêts. Le primaire
@@ -46,7 +56,7 @@ fournisseur OIDC et la collecte une fois les services stabilisés.
 nouveau. La version `dc4ffdb` de la supervision est publiée. Vérifier le
 nouveau placement du Job de recette, ses résultats et l’opération suivante.
 
-## Disponibilité à 22 h 53 UTC
+### Disponibilité à 22 h 53 UTC
 
 L’[incident de disponibilité](../incidents/INCIDENT-0011-noeuds.md) continue.
 Deux nœuds ont simultanément perdu leur condition Ready. Le premier
@@ -57,7 +67,7 @@ est limité aux configurations, aux tableaux et aux SealedSecrets pendant
 la reprise. Vérifier les baux, les services, le SSO et le primaire avant
 d’activer successivement le Job OIDC, les collecteurs et Grafana.
 
-## Reprise à 23 h 06 UTC
+### Reprise à 23 h 06 UTC
 
 Sur `37156f2`, Argo CD a créé les deux Applications de supervision. Les
 deux SealedSecrets sont synchronisés et les 21 définitions de tableau
@@ -66,7 +76,7 @@ distincts. Les deux API DEV et le SSO ont répondu 200. Les opérations
 PostSync de la racine restent à surveiller. Le déploiement du client
 Grafana, puis celui de la collecte et de la route, restent à confirmer.
 
-## Supervision à 23 h 23 UTC
+### Supervision à 23 h 23 UTC
 
 Client Grafana créé et contrôlé dans Authentik. L’application
 `monitoring-identity` est saine. Les trois agents de nœud répondent.

@@ -1,13 +1,12 @@
-# Avancement au 31 décembre 2026 à 22 h 54 UTC
+# Avancement au 1er janvier 2027 à 00 h 37 UTC
 
 Chaque statut qualifie le travail de la colonne. Un MAIN déployé peut
 rester différent de la production. [URL et vérifications](../environments.md).
 
 La présentation d’origine est rétablie dans les deux environnements de Site
 Fédé, CAP et Actif. Les parcours mobiles et les contrôles d’accès sont conservés.
-Les résultats de recette ci-dessous précèdent les [interruptions des nœuds](../incidents/INCIDENT-0011-noeuds.md).
-Voir [l’état vérifié](../handover/current-state.md) pour les révisions servies
-et la reprise en cours. Supervision GitOps en cours d’amorçage.
+Les huit environnements ont repris après [l’incident des nœuds](../incidents/INCIDENT-0011-noeuds.md).
+Voir [l’état vérifié](../handover/current-state.md) pour les révisions en service.
 
 | Application | DEV | MAIN | Données et authentification | Prochaine décision |
 | --- | --- | --- | --- | --- |
@@ -20,7 +19,8 @@ Les [historiques privés](../repositories.md), les [restaurations](../backup-res
 et les [imports](rehearsal.md) ont été contrôlés. Les domaines historiques
 restent en service. Les builds principaux de CAP et Actif ont nécessité
 workflow_dispatch. Les empreintes sont ensuite promues par CI et Argo CD.
-Le déclenchement automatique sur push reste IN_PROGRESS.
-La livraison du thème est IN_PROGRESS jusqu'à vérification dans Authentik.
+Le déclenchement sur push est rétabli sur les branches de travail.
+Vérifier la publication sur les deux branches de livraison.
+Le [thème FPMs](../authentik/theme.md) est DEPLOYED et vérifié sur le SSO partagé.
 Voir le [journal](worklog.md), les [incidents](../incidents/README.md)
 et les [prochaines actions](../handover/next-actions.md).
