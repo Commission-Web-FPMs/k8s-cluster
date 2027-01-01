@@ -13,6 +13,10 @@ for attempt in {1..60}; do
   if compose exec -T database psql -U authentik -tAc \
       "SELECT 1 FROM authentik_brands_brand b, authentik_flows_flow f
        WHERE b.\"default\" AND f.slug = 'default-authentication-flow'
+       AND (SELECT count(*) FROM authentik_blueprints_blueprintinstance
+            WHERE path IN ('default/default-brand.yaml', 'default/flow-default-authentication-flow.yaml',
+                           'default/flow-default-authenticator-totp-setup.yaml')
+              AND status = 'successful') = 3
        AND (SELECT count(*) FROM authentik_flows_flowstagebinding s WHERE s.target_id = f.flow_uuid) = 4" | grep -q 1; then
     break
   fi
@@ -55,3 +59,15 @@ assert "locale" not in scope["Brand"].objects.get(default=True).attributes.get("
 verify_theme --defaults
 test "$(login_flow)" = "$initial_flow"
 echo "Login flow, stage order and brand routing preserved"
+compose exec -T server ak shell -c '
+from pathlib import Path
+scope = {}
+for name in ("brand", "login"):
+    exec(compile(Path(f"/tests/{name}.py").read_text(), name, "exec"), scope)
+scope["reconcile"]()
+'
+verify_theme
+compose exec -T server ak shell -c '
+from pathlib import Path
+exec(compile(Path("/tests/exercise_login.py").read_text(), "exercise_login.py", "exec"), {})
+'
