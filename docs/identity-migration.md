@@ -11,26 +11,25 @@ de personnes distinctes.
 
 | Source | Population | Contrôle et limites |
 | --- | ---: | --- |
-| Authentik | 311 | 307 comptes internes, quatre techniques. Dix désactivés au total. Un compte signalé superutilisateur par son groupe. Conserver tous les statuts et séparer les accès techniques. |
-| Carte Fédé MAIN | 292 | 276 `MEMBER`, neuf `VERIFIER` et sept `ADMIN`. 285 UUID métier concordent à la fois avec un attribut historique Authentik et un lien DEV approuvé de même rôle. Les sept autres sont membres. |
+| Authentik | 311 | Conserver les statuts et séparer les accès techniques. Examiner les appartenances et les rôles dans le dossier privé. |
+| Carte Fédé MAIN | 292 | 285 UUID métier concordent à la fois avec un attribut historique Authentik et un lien DEV approuvé de même rôle. |
 | Carte Fédé, demandes | 4 | Demandes actuelles en attente. Ne pas les confondre avec les quatre demandes historiques désactivées. |
-| CAP | 272 | 224 membres actifs, 43 membres inactifs et cinq administrateurs actifs. Aucun matricule renseigné dans la base métier contrôlée. |
-| Actif | 21 | 17 utilisateurs et quatre administrateurs confirmés. Les 94 noms observés sur les postes ne sont pas des comptes. |
+| CAP | 272 | Conserver les statuts. Vérifier la propriété par un moyen indépendant. |
+| Actif | 21 | Ne pas transformer les noms observés sur les postes en comptes. |
 | Site Fédé | 0 | Vitrine statique sans population d’authentification identifiée. |
-| Carte Fédé DEV | 304 dossiers, hors total | 296 couples issuer/subject approuvés et actifs, quatre références historiques, une demande et trois refus. Onze approbations DEV sans UUID commun avec MAIN, dont deux rôles privilégiés. |
+| Carte Fédé DEV | 304 dossiers, hors total | 296 couples issuer/subject approuvés et actifs. Conserver les autres états distincts et les contrôler sur leur environnement d’origine. |
 
 Sur les 1 204 entrées du [rapport de comparaison](backup-restore.md),
 **296 correspondances OIDC sont certaines uniquement dans DEV**. Zéro
 association OIDC de production est prouvée par ce rapport. Aucun conflit de
-rôle ou de référence sur les 285 rapprochements Carte communs. Les 285
-incluent les 16 privilégiés de Carte et une adresse partagée avec CAP.
+rôle ou de référence sur les 285 rapprochements Carte communs.
 Le contrôle du [dossier Carte Fédé](applications/carte-fede.md) relève aussi
 cinq anciennes références sans ligne actuelle, une active et quatre inactives.
 Leur détail exige le journal privé d’octobre. Le rapport actuel part des
 lignes présentes et ne peut pas reconstruire ces références disparues.
 
 Les 300 autres comptes applicatifs sont les sept Carte, les 272 CAP et les
-21 Actif. Parmi eux, 43 sont inactifs. L’absence de lien documenté ne prouve
+21 Actif. L’absence de lien documenté ne prouve
 pas l’absence d’identité. **Nombre d’imports autorisés par cette revue,
 zéro. Le besoin réel de création reste à déterminer.** Aucune décision ne
 peut reposer sur le nom, l’adresse seule ou l’absence de correspondance.
@@ -38,47 +37,31 @@ peut reposer sur le nom, l’adresse seule ou l’absence de correspondance.
 ### Adresses et doublons potentiels
 
 La comparaison d’origine a normalisé les adresses par suppression des espaces
-périphériques et passage en minuscules. Aucun doublon non vide dans une même
-population. Sur Carte MAIN, 282 comptes sur 292 n’ont pas d’adresse renseignée.
-Le rapport conserve seulement les références des comptes qui coïncident.
-
-- Neuf groupes réunissent uniquement un compte Carte et un compte Authentik
-  déjà rapprochés par l’historique.
-- Un groupe réunit Carte, Authentik et CAP. Il compte une seule fois.
-- Sept groupes réunissent CAP et Actif. Trois impliquent au moins un
-  administrateur et quatre comptes privilégiés au total.
-
-Cela donne 17 groupes d’adresses communes, dont **huit groupes entre
-applications métier**, soit 16 comptes applicatifs. Quatre apparaissent
-dans la file privilégiée et les douze autres dans la file ambiguë. Une
-confirmation locale Actif ou une simple égalité ne vérifie pas l’adresse.
+périphériques et passage en minuscules. Un groupe peut concerner plusieurs
+applications. Le compter une seule fois et vérifier chacune des identités
+séparément. Des adresses manquent. Une confirmation locale Actif ou une
+simple égalité ne vérifie pas l’adresse. Conserver les recoupements et
+le détail par rôle avec les preuves dans le lot privé.
 
 ### Ordre de revue et décisions à obtenir
 
-Chaque dossier figure dans une seule colonne. Les alertes additionnelles
+Chaque dossier entre dans une seule catégorie. Les alertes additionnelles
 sont conservées dans `flags`. Une contradiction d’identité, de statut ou
 de rôle bloque tout rattachement. Aucune contradiction de ce type n’a été
 détectée sur les références comparables du lot.
 
-| Source | Historique à contrôler | Propriété à établir | Privilégiés | Inactifs | Demandes | Autres ambiguïtés | Total |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Carte Fédé | 268 | 7 | 16 | 0 | 4 | 1 | 296 |
-| CAP | 0 | 217 | 5 | 43 | 0 | 7 | 272 |
-| Actif | 0 | 13 | 4 | 0 | 0 | 4 | 21 |
-| **Total** | **268** | **237** | **25** | **43** | **4** | **12** | **589** |
-
-1. Pour les 268 historiques, vérifier la propriété dans le journal privé
+1. Pour les références historiques, vérifier la propriété dans le journal privé
    et les changements depuis l’export. Récupérer une preuve OIDC du client
    cible lors d’une connexion contrôlée. Ne jamais recopier le subject DEV.
-2. Pour les 237 dossiers sans preuve et les huit groupes entre applications,
+2. Pour les dossiers sans preuve et les recoupements entre applications,
    rechercher d’abord une identité Authentik existante. Faire contrôler
    une preuve indépendante, par exemple un matricule attesté ou une adresse
    vérifiée et non partagée. En cas d’incertitude, maintenir les profils
    séparés. Une création exige une recherche négative étayée et un accord.
-3. Pour les 25 dossiers privilégiés, exiger un contrôle individuel de
+3. Pour les dossiers privilégiés, exiger un contrôle individuel de
    propriété et une validation distincte du responsable de l’application.
    Ne déduire aucun rôle des autres applications. Aucun droit global requis.
-4. Conserver les 43 inactifs et les quatre demandes sans ouvrir d’accès.
+4. Conserver les inactifs et les demandes sans ouvrir d’accès.
    Vérifier les cinq anciennes références sans ligne courante séparément.
    Archiver la décision d’un responsable pour tout changement de statut.
 
