@@ -109,10 +109,14 @@ def register_key(person, session):
     check(WebAuthnDevice.objects.filter(user=person, rp_id=HOST, confirmed=True).count() == 1,
           "Native WebAuthn registration failed")
 
-    def sign_in(api, counter):
-        client = Client(HTTP_HOST=HOST)
-        first = send(client, api=api)
-        if api == DIRECT:
+    def sign_in(api, counter, after_password=None):
+        if after_password:
+            client, first = after_password
+            check(not logged_in(client), "Password granted access before WebAuthn")
+        else:
+            client = Client(HTTP_HOST=HOST)
+            first = send(client, api=api)
+        if api == DIRECT or after_password:
             step(first, "ak-stage-authenticator-validate")
             choices = first["device_challenges"]
             check(len(choices) == 1 and choices[0]["device_class"] == "webauthn",
@@ -123,8 +127,11 @@ def register_key(person, session):
             step(first, "ak-stage-identification")
             request = first["passkey_challenge"]
             field = "passkey"
-        check(request.get("rpId") == HOST and request["userVerification"] == "required",
-              "Unexpected authentication domain or user verification")
+        check(request.get("rpId") == HOST, "Unexpected authentication domain")
+        if after_password:
+            check(len(request.get("allowCredentials", [])) == 1, "Missing existing second factor")
+        else:
+            check(request["userVerification"] == "required", "Missing user verification")
         data = wa.CollectedClientData.create(
             wa.CollectedClientData.TYPE.GET, request["challenge"], "https://" + HOST)
         auth = wa.AuthenticatorData.create(rp_hash, flags.UP | flags.UV, counter)
@@ -236,7 +243,9 @@ for api in (API, DIRECT):
     use_key = register_key(promoted, session)
     promoted.groups.add(child)
     check(User.objects.get(pk=promoted.pk).is_superuser, "Expected inherited administrator")
-    locked, prompt = use_key(api, 1)
+    with_key, _ = use_key(API, 1, after_password=start(promoted, password))
+    check(logged_in(with_key), "Password and registered security key must remain usable")
+    locked, prompt = use_key(api, 2)
     confirm_enrollment(locked, promoted, prompt, api)
     check(locked.get("/api/v3/core/users/me/", secure=True).wsgi_request.user.pk == promoted.pk,
           "Wrong administrator session")
