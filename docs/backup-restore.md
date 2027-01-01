@@ -1,5 +1,33 @@
 # Sauvegardes et répétition de restauration
 
+## Avant de publier
+
+Ce dépôt contient les procédures et les scripts. Les deux fichiers SQL
+sont du code. `inventory.sql` calcule les décomptes et les empreintes.
+`identities.sql` lit les entrées privées dans des tables temporaires sur
+la restauration isolée, puis annule la transaction. Garder hors du clone
+les exports, les tableaux d'identités, les clés et les journaux de contrôle.
+Les SealedSecrets du cluster servent au déploiement.
+
+Après avoir ajouté les seuls chemins voulus à l'index, vérifier les objets
+Git. Après le commit, vérifier aussi les versions intermédiaires depuis
+la dernière tête distante connue. Exécuter depuis la racine du clone.
+
+```bash
+set -euo pipefail
+git diff --cached --stat
+python3 -B scripts/review/publication.py
+git fetch origin main
+python3 -B scripts/review/publication.py --since origin/main
+```
+
+Le [contrôle local](../scripts/review/publication.py) signale les chemins
+à risque, les signatures d'archives, les exports SQL et les clés, y compris
+certains fichiers renommés. Il ne consulte aucun fichier privé externe.
+En cas d'alerte, interrompre le push et préserver les originaux hors Git.
+Compléter par une revue des changements et une recherche de secrets et de
+données nominatives. Les noms et formats seuls ne suffisent pas.
+
 ## Ce qui a été vérifié le 31 décembre 2026
 
 Les exports ponctuels des VM CAP et Actif datent de 21 h 09 UTC. Ceux
@@ -161,27 +189,22 @@ distinctes. Aucune fusion ni modification de rôle n'a été appliquée.
 
 | Source | Population contrôlée | Résultat et action |
 | --- | --- | --- |
-| Authentik | 307 comptes internes, 4 techniques | 10 désactivés au total. Conserver les statuts, y compris les quatre demandes historiques inactives. |
-| Carte Fédé MAIN | 292 utilisateurs, 4 demandes | 285 UUID métier concordent avec les attributs historiques, dont les 16 privilégiés à confirmer. Sept utilisateurs et les quatre demandes actuelles sont sans correspondance historique. Revoir aussi les cinq références historiques sans ligne actuelle. |
-| Carte Fédé DEV | 304 associations | 296 associations approuvées correspondent au couple issuer/subject effectif et à une identité active. Quatre références historiques, une demande en attente et trois refus restent distincts. |
-| CAP | 272 utilisateurs | 43 inactifs et cinq administrateurs. Aucun matricule renseigné dans la base métier. Aucun lien OIDC préexistant établi. |
-| Actif | 21 utilisateurs | 21 confirmés dont quatre administrateurs. Aucun lien OIDC préexistant établi. Ne pas importer les 94 personnes observées comme des comptes. |
+| Authentik | 311 comptes | Distinguer les comptes techniques. Conserver les statuts, y compris les demandes historiques inactives. |
+| Carte Fédé MAIN | 292 utilisateurs, 4 demandes | 285 UUID métier concordent avec les attributs historiques. Revoir les références sans ligne actuelle et les demandes séparément. |
+| Carte Fédé DEV | 304 associations | 296 associations approuvées correspondent au couple issuer/subject effectif et à une identité active. Conserver les autres états distincts. |
+| CAP | 272 utilisateurs | Conserver les membres inactifs. Aucun lien OIDC préexistant établi. |
+| Actif | 21 utilisateurs | Aucun lien OIDC préexistant établi. Ne pas importer les personnes observées sur les postes comme des comptes. |
 
 Les 296 associations validées sur DEV ont chacune un subject distinct. Parmi
 elles, 285 retrouvent le même UUID métier sur MAIN. Seul DEV est lié par le
 couple OIDC vérifié. Le rapport n'invente pas de subject sur MAIN, CAP ou
 Actif. Ce résultat ne vaut pas autorisation de réutiliser un subject DEV.
 
-Après suppression des espaces périphériques et passage en minuscules,
-aucun doublon d'adresse non vide dans chaque population. Sept adresses
-sont communes à CAP et Actif, dont trois impliquant au moins un compte
-privilégié. Une adresse CAP apparaît dans Carte Fédé et une dans Authentik.
-Les dix adresses non vides de Carte MAIN apparaissent dans Authentik.
-Aucune adresse d'Actif ne correspond à Carte MAIN ni à Authentik. Ne pas
-additionner les recoupements par paires. Parmi les 292 comptes MAIN,
-282 n'ont aucune adresse. L'absence de correspondance ne justifie donc pas
-de créer un compte. Les nombres exacts d'imports et de fusions restent
-indéterminés avant contrôle des preuves de propriété.
+Les adresses manquantes ou partagées imposent une preuve de propriété
+indépendante. Examiner les recoupements dans le registre privé, en
+comptant une seule fois les groupes présents sur plusieurs sites.
+L'absence de correspondance ne justifie pas de créer un compte. Le nombre
+d'imports et de fusions dépend des décisions de la revue.
 
 Les vérificateurs de mot de passe observés pour les 292 comptes Carte,
 272 comptes CAP et 21 comptes Actif sont au format scrypt. Vérifier les

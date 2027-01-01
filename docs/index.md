@@ -6,6 +6,9 @@
 
 - [Dépôts et chaîne de livraison](repositories.md)
 - [Sauvegardes, restaurations et identités](backup-restore.md), [Carte Fédé](applications/carte-fede.md)
+- [Revue chiffrée des comptes et des droits](identity-migration.md)
+- [Décisions d'architecture](decisions/README.md), [procédures d'exploitation](runbooks/README.md), [diagnostic](runbooks/diagnostic.md)
+- [Contrôles Authentik et délégation](authentik/audit.md), [retour arrière](migration/rollback.md)
 - [Imports applicatifs sur copies isolées](migration/rehearsal.md), [Site Fédé](applications/site-fede.md)
 
 - [Supervision, métriques et accès Grafana](monitoring.md)
