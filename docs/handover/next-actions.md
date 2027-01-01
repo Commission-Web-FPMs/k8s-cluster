@@ -31,8 +31,9 @@ et les événements Authentik depuis la capture initiale. Vérifier les
 appartenances privilégiées et de recette, les accès hérités, les détenteurs
 des clés de secours et les permissions des clients techniques. Comparer aux
 blueprints. Documenter les décisions hors Git. Ne retirer ni ajouter un
-accès réel sans validation. Toute obligation de second facteur nécessite
-un parcours de récupération testé et une procédure de secours.
+accès réel sans validation. Le [parcours de secours](../authentik/connexion.md)
+a été testé avec une identité fictive. Confirmer l’accès des titulaires,
+la disponibilité d’un opérateur de secours et la conservation des facteurs.
 
 ## P1 · Revalider les livraisons et les parcours métier
 

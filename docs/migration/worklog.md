@@ -592,3 +592,30 @@
   aussi une modification à décompte constant et refuse les entrées d’archive
   ambiguës. Les espaces temporaires ont disparu. Aucune copie de recette
   remplacée et aucun changement de flux sur les VM.
+
+## 2027-01-01 01:20 UTC — Connexion et second facteur en laboratoire
+
+- Accord du responsable sur le titre français, l’aide commune, les clés
+  d’accès volontaires et la double authentification des administrateurs.
+  La [configuration](../../manifests/authentik/login/reconcile.py) passe
+  par le Job PostSync existant. La marque, les clients et les appartenances
+  restent gérés séparément. La configuration de connexion est transactionnelle.
+- Le premier client de test s’arrêtait sur le HTTP 302 de l’étape suivante.
+  Le second cherchait le code dans une session Django interne. Suivre
+  uniquement les redirections vers la même étape d’exécution, puis
+  inscrire le client TOTP fictif avec le QR fourni par le serveur.
+  Le [scénario corrigé](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53066835419)
+  vérifie l’inscription, le refus d’une réponse vide et la connexion suivante.
+- Le [test FIDO2 et récupération](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53066936724)
+  utilise une clé éphémère et un compte jetable. Le secours n’a été exercé
+  que dans le laboratoire. Le [bouton natif](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53067563363)
+  et la suggestion du navigateur exigent la vérification de l’utilisateur.
+  Un compte désactivé reste refusé. Un administrateur doit confirmer
+  un code indépendant après une connexion par clé.
+- Les [droits hérités](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53067685485)
+  et les [contrôles publics](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53067977758)
+  passent. Le [scénario complet](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53068087343)
+  confirme aussi le maintien de la connexion par mot de passe puis clé
+  de sécurité pour un administrateur déjà équipé. Les deux Jobs du rendu
+  Kustomize ont passé l’admission serveur sans écriture. Contrôler ensuite
+  le SSO partagé et les clients DEV selon le [guide](../authentik/connexion.md).

@@ -94,15 +94,14 @@ d’un jeton séparément. Ne pas accorder une administration globale au site.
 
 ## Clés d’accès et secours
 
-Préparer un pilote distinct pour les testeurs volontaires. Vérifier
-l’enregistrement d’une clé WebAuthn sur le domaine du SSO, puis sa sélection
-dans une [étape d’identification](https://docs.goauthentik.io/add-secure-apps/flows-stages/stages/identification/).
-Conserver une solution de repli pendant les essais. Tester sur ordinateur
-et téléphone la clé de plateforme, une clé externe et la perte d’un appareil.
-Préparer un moyen de secours indépendant et le tester avant de rendre un
-second facteur obligatoire. Vérifier le refus d’un accès administrateur
-sans second facteur sur le pilote. Un retour arrière doit rétablir les
-liaisons de flux antérieures en conservant les appareils enregistrés.
+Le [guide de connexion](connexion.md) décrit les deux parcours approuvés
+et la récupération. Le rapport d’archive compte les rattachements directs
+aux groupes superutilisateurs. Vérifier séparément l’héritage et le groupe
+`admin`. Le champ `skip_without_device` peut rester vrai pour l’étape
+facultative de l’ensemble des membres. Examiner aussi l’étape administrative
+et sa politique à l’exécution sur chacun des parcours.
+Tester sur ordinateur et téléphone la clé de plateforme, une clé externe
+et la perte d’un appareil. Conserver une solution de secours indépendante.
 
 La modification des politiques globales, des moyens de récupération,
 des droits de production ou des appartenances reste soumise à validation.

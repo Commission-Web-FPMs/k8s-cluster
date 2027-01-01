@@ -9,6 +9,7 @@ x-authentik: &authentik
     AUTHENTIK_POSTGRESQL__PASSWORD: ${TEST_DB:?}
     AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
     AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+    FPMS_DISPOSABLE_LOGIN_LAB: "isolated"
   depends_on:
     database:
       condition: service_healthy
@@ -20,6 +21,8 @@ x-authentik: &authentik
   volumes:
     - ../../manifests/authentik/theme/files:/fpms:ro
     - ../../manifests/authentik/theme/brand.py:/tests/brand.py:ro
+    - ../../manifests/authentik/login/reconcile.py:/tests/login.py:ro
+    - ./exercise_login.py:/tests/exercise_login.py:ro
     - ./verify.py:/tests/verify.py:ro
     - ../../manifests/authentik/theme/files/email:/templates/email/fpms:ro
     - ../../manifests/authentik/theme/files/logo-light.svg:/data/media/public/fpms/logo-light.svg:ro

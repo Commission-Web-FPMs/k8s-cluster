@@ -13,10 +13,11 @@ Le titre de marque et le titre du parcours sont deux champs différents.
 Un [essai sur une installation vierge](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53056358980)
 a constaté le retour du titre natif entre deux exécutions. Le
 [modèle par défaut](https://docs.goauthentik.io/customize/blueprints/v1/example/)
-déclare lui-même cette propriété. Conserver le titre, le routage et les
-étapes du parcours natif. Les aides à la connexion des sites restent
-accessibles avant la redirection. L'activation des clés d'accès nécessite
-un essai distinct des parcours de connexion et de récupération.
+déclare lui-même cette propriété. Le test attend désormais la fin de
+l’initialisation native. Après accord, le Job applique le titre français,
+l’aide commune et les [parcours de connexion](connexion.md) dans une
+transaction distincte du thème. Contrôler à nouveau le titre après
+une mise à jour des blueprints.
 
 ## Vérifier la source et le résultat attendu
 
@@ -42,6 +43,8 @@ images par leurs URL signées et vérifie l'API de marque. L'application
 répétée, le retour arrière, le titre natif, les quatre étapes et le routage
 de connexion sont [vérifiés dans deux processus](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53056761609).
 Aucun accès à l'installation partagée n'est nécessaire pour ces tests.
+La suite vérifie ensuite les nouvelles étapes et la récupération sur
+comptes fictifs. L’option `--login` ajoute les contrôles HTTPS du formulaire.
 
 ## Livraison et contrôle réel
 
@@ -72,7 +75,7 @@ Aucun accès à l'installation partagée n'est nécessaire pour ces tests.
 export KUBECONFIG="$HOME/.kube/config.old"
 kubectl --context comweb-k8s-dev -n argocd get application root authentik
 kubectl --context comweb-k8s-dev -n authentik get pods -o wide
-python3 -B scripts/authentik-theme/verify.py
+python3 -B scripts/authentik-theme/verify.py --login
 ```
 
 Le dernier contrôle utilise HTTPS, sans cookie ni jeton d'administration.

@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - manifests/authentik/theme/**
+      - manifests/authentik/login/**
+      - manifests/authentik/kustomization.yaml
+      - manifests/authentik/provisioning-job.yaml
       - scripts/authentik-theme/**
       - .github/workflows/theme.yaml
   workflow_dispatch:
@@ -17,5 +20,5 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -B -m unittest discover -s scripts/authentik-theme
-      - name: Verify native templates, signed files, idempotency and rollback
+      - name: Verify templates, signed files, native login, MFA and recovery
         run: bash scripts/authentik-theme/integration.sh

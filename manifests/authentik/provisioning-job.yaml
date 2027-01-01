@@ -35,6 +35,8 @@ spec:
               from pathlib import Path
               theme = Path('/fpms/brand.py')
               exec(compile(theme.read_text(), str(theme), 'exec'), {})
+              login = Path('/fpms-login/reconcile.py')
+              exec(compile(login.read_text(), str(login), 'exec'), {})
           envFrom:
             - secretRef:
                 name: authentik-secret
@@ -58,6 +60,9 @@ spec:
             limits:
               memory: 1Gi
           volumeMounts:
+            - name: fpms-login
+              mountPath: /fpms-login
+              readOnly: true
             - name: fpms-brand
               mountPath: /fpms
               readOnly: true
@@ -74,6 +79,9 @@ spec:
               mountPath: /config/carte-fede
               readOnly: true
       volumes:
+        - name: fpms-login
+          configMap:
+            name: authentik-fpms-login
         - name: fpms-brand
           configMap:
             name: authentik-fpms-brand
