@@ -1,4 +1,4 @@
-# État vérifié le 1er janvier 2027 à 00 h 37 UTC
+# État vérifié le 1er janvier 2027 à 00 h 41 UTC
 
 Les huit environnements sont synchronisés et sains. Les trois nœuds
 k0s v1.36.4+k0s disposent désormais de 16 Gio chacun. Les trois instances
@@ -16,7 +16,7 @@ DEV utilise le modèle FPMs. Aucun envoi réel lors du contrôle.
 |---|---|---|---|
 | Carte Fédé MAIN | 585a287e | 16f5ca85 | Domaine historique sur Kubernetes, base active PostgreSQL 18 |
 | Carte Fédé DEV | b1ecff56 | 00fcae45 | SSO de développement isolé |
-| Site Fédé MAIN | 92a6670 | e452a64 | Présentation d’origine, deux réplicas demandés, Vercel conservé |
+| Site Fédé MAIN | 92a6670 | e452a64 | Présentation d’origine, deux réplicas prêts, Vercel conservé |
 | Site Fédé DEV | 1947af0 | c82a55c | 32 pages vérifiées, 9 PDF, alias et responsive |
 | CAP MAIN | 9ba8ab0 | cc1bea6 | Présentation d’origine, copie protégée en lecture seule |
 | CAP DEV | 9ba8ab0 | 69d49f9 | 25 pages contrôlées, dépendance à CNPG |
@@ -33,6 +33,22 @@ Les VM CAP et Actif restent les seules sources pour les écritures.
 Les copies du 31 décembre à 21 h 09 sont impropres à une reprise du trafic
 sans synchronisation finale. Les sources et [archives](../backup-restore.md)
 ont été conservées.
+
+## Supervision en service
+
+[Grafana](https://grafana.web.magellan.fpms.ac.be/) est accessible via
+Authentik. Les [groupes, les tableaux et les contrôles](../monitoring.md)
+sont documentés. Les deux applications Argo CD de supervision sont saines.
+Les 58 cibles Prometheus, 19 contrôles HTTPS et 21 tableaux sont vérifiés.
+Le retour OIDC a échoué avant `641a4a0` pour les comptes sans courriel.
+Une connexion réussie et des requêtes avec session ont été mesurées
+après déploiement du correctif. Aucune identité n’a été modifiée.
+
+Metrics Server reste géré par k0s. Les sept pods de supervision sont prêts,
+les deux SealedSecrets synchronisés et le volume Prometheus lié. La rétention
+est bornée à 15 jours ou 4 Gio selon le premier seuil atteint. Le volume
+local de 6 Gio conserve les mesures sur un seul nœud. Le [journal](../migration/worklog.md)
+distingue la réduction d’échantillons du gain de place sur disque.
 
 ## Relevés antérieurs du 31 décembre 2026
 

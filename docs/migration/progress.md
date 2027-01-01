@@ -1,4 +1,4 @@
-# Avancement au 1er janvier 2027 à 00 h 37 UTC
+# Avancement au 1er janvier 2027 à 00 h 41 UTC
 
 Chaque statut qualifie le travail de la colonne. Un MAIN déployé peut
 rester différent de la production. [URL et vérifications](../environments.md).
@@ -7,6 +7,9 @@ La présentation d’origine est rétablie dans les deux environnements de Site
 Fédé, CAP et Actif. Les parcours mobiles et les contrôles d’accès sont conservés.
 Les huit environnements ont repris après [l’incident des nœuds](../incidents/INCIDENT-0011-noeuds.md).
 Voir [l’état vérifié](../handover/current-state.md) pour les révisions en service.
+La [supervision](../monitoring.md) est en ligne. Les 21 tableaux Grafana
+couvrent les applications, les environnements et les services du cluster.
+Une connexion OIDC aboutie a été observée après le correctif `641a4a0`.
 
 | Application | DEV | MAIN | Données et authentification | Prochaine décision |
 | --- | --- | --- | --- | --- |

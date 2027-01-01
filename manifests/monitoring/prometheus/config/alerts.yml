@@ -43,6 +43,27 @@ groups:
         labels: {severity: critique}
         annotations:
           summary: "Sonde HTTPS en échec ou sans résultat sur {{ $labels.instance }} ({{ $labels.endpoint }})."
+      - alert: RefusOIDCGrafana
+        # Grafana crée ce compteur au premier refus. Additionner les écarts
+        # entiers par minute, sans extrapolation. Le compteur part de zéro
+        # au démarrage ou après une collecte réussie sans cette série.
+        # Comparer les démarrages même si une collecte a échoué. Sans
+        # historique, n’accepter qu’un processus lancé dans les dix minutes.
+        expr: |
+          sum_over_time((
+            grafana_authn_authn_failed_login_total{job="grafana",client="auth.client.generic_oauth"}
+            - on(job, instance) (
+              0 * (process_start_time_seconds{job="grafana"} > (
+                last_over_time(process_start_time_seconds{job="grafana"}[10m] offset 1m)
+                or (0 * up{job="grafana"} + time() - 600)
+              ))
+              or on(job, instance) grafana_authn_authn_failed_login_total{job="grafana",client="auth.client.generic_oauth"} offset 1m
+              or on(job, instance) 0 * (up{job="grafana"} offset 1m == 1)
+            )
+          )[10m:1m]) >= 3
+        labels: {severity: avertissement}
+        annotations:
+          summary: "Grafana a refusé au moins trois connexions OIDC en dix minutes."
       - alert: CertificatBientotExpire
         expr: min by (instance) (probe_ssl_earliest_cert_expiry) - time() < 14 * 86400
         for: 10m

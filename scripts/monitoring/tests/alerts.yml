@@ -157,6 +157,66 @@ tests:
       - {alertname: CibleInjoignable, eval_time: 49m, exp_alerts: []}
       - {alertname: EchecHTTPS, eval_time: 51m, exp_alerts: []}
 
+  - name: Trois refus entre deux collectes dès la première apparition du compteur OIDC
+    interval: 1m
+    input_series:
+      - {series: &grafana_up 'up{job="grafana",instance="grafana:3000"}', values: '1x24'}
+      - {series: &grafana_start 'process_start_time_seconds{job="grafana",instance="grafana:3000"}', values: '-3600x24'}
+      - series: &grafana_oidc 'grafana_authn_authn_failed_login_total{job="grafana",instance="grafana:3000",client="auth.client.generic_oauth"}'
+        values: '_ _ 3x10 4 5 6x9'
+      - series: 'grafana_authn_authn_failed_login_total{job="grafana",instance="grafana:3000",client="auth.client.password"}'
+        values: '0+4x24'
+    alert_rule_test:
+      - {alertname: RefusOIDCGrafana, eval_time: 1m, exp_alerts: []}
+      - alertname: RefusOIDCGrafana
+        eval_time: 2m
+        exp_alerts: &refus_oidc
+          - exp_labels: {job: grafana, instance: "grafana:3000", severity: avertissement}
+            exp_annotations:
+              summary: "Grafana a refusé au moins trois connexions OIDC en dix minutes."
+      - {alertname: RefusOIDCGrafana, eval_time: 11m, exp_alerts: *refus_oidc}
+      - {alertname: RefusOIDCGrafana, eval_time: 12m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 14m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 15m, exp_alerts: *refus_oidc}
+      - {alertname: RefusOIDCGrafana, eval_time: 23m, exp_alerts: []}
+
+  - name: Trois refus dès le démarrage puis deux avant et un après le redémarrage
+    interval: 1m
+    input_series:
+      - {series: *grafana_up, values: '1x24'}
+      - {series: *grafana_start, values: '-90x12 770x11'}
+      - {series: *grafana_oidc, values: '3x11 5 1x11'}
+    alert_rule_test:
+      - {alertname: RefusOIDCGrafana, eval_time: 0m, exp_alerts: *refus_oidc}
+      - {alertname: RefusOIDCGrafana, eval_time: 10m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 12m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 13m, exp_alerts: *refus_oidc}
+      - {alertname: RefusOIDCGrafana, eval_time: 22m, exp_alerts: []}
+
+  - name: Un compteur historique ou une coupure de collecte ne recrée pas de refus
+    interval: 1m
+    input_series:
+      - {series: *grafana_up, values: '1x5 0x2 1x3'}
+      - {series: *grafana_start, values: '-3600x5 stale _ _ -3600x3'}
+      - {series: *grafana_oidc, values: '42x5 stale _ _ 42 43 44 45'}
+    alert_rule_test:
+      - {alertname: RefusOIDCGrafana, eval_time: 0m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 5m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 9m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 11m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 12m, exp_alerts: *refus_oidc}
+
+  - name: Redémarrage de Grafana pendant une coupure de collecte
+    interval: 1m
+    input_series:
+      - {series: *grafana_up, values: '1 1 0 0 1x10'}
+      - {series: *grafana_start, values: '-3600 -3600 stale _ 110x10'}
+      - {series: *grafana_oidc, values: '42 42 stale _ 3x10'}
+    alert_rule_test:
+      - {alertname: RefusOIDCGrafana, eval_time: 3m, exp_alerts: []}
+      - {alertname: RefusOIDCGrafana, eval_time: 4m, exp_alerts: *refus_oidc}
+      - {alertname: RefusOIDCGrafana, eval_time: 14m, exp_alerts: []}
+
   - name: Aucune cible visible puis retour du seul Prometheus sans double alerte de collecte
     interval: 1m
     input_series:

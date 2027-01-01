@@ -172,18 +172,23 @@ def _storage(ns, workload, title):
     )
     bound = f'max by ({key}) (kube_persistentvolumeclaim_status_phase{{{ns},phase="Bound"}})'
     requested = f'max by ({key}) (kube_persistentvolumeclaim_resource_requests_storage_bytes{{{ns}}})'
-    legend = NS + " · {{persistentvolumeclaim}}"
     quota = f'{ns},resource=~"limits[.](cpu|memory)|pods|requests[.]storage"'
+
+    def pvc_stat(*args, **kwargs):
+        panel = stat(*args, legend=NS + " · {{persistentvolumeclaim}}", w=6, h=5, **kwargs)
+        # Conserver le nom du PVC même quand un seul environnement est sélectionné.
+        panel["options"]["textMode"] = "value_and_name"
+        return panel
+
     return [
         row(title),
-        stat("Volume lié", f'({bound} and on ({key}) {claims}) or on ({key}) (0 * {claims} - 1)',
-             legend=legend, w=6, h=5, **OK, mapping={-1: "État inconnu", 0: "Non lié", 1: "Lié"},
-             desc="PVC déclaré par un pod en cours d’exécution ou en attente. Aucun volume ne s’affiche "
-                  "sans pod correspondant. Un état inconnu indique un PVC absent ou une mesure indisponible."),
-        stat("Capacité demandée", f'{requested} and on ({key}) {claims}',
-             "bytes", legend=legend, w=6, h=5, color="blue",
-             desc="Capacité demandée pour chaque PVC identifié. Une mesure absente ne vaut pas zéro. "
-                  "Le taux de remplissage réel n’est pas publié par ce pilote."),
+        pvc_stat("Volume lié", f'({bound} and on ({key}) {claims}) or on ({key}) (0 * {claims} - 1)',
+                 **OK, mapping={-1: "État inconnu", 0: "Non lié", 1: "Lié"},
+                 desc="PVC déclaré par un pod en cours d’exécution ou en attente. Aucun volume ne s’affiche "
+                      "sans pod correspondant. Un état inconnu indique un PVC absent ou une mesure indisponible."),
+        pvc_stat("Capacité demandée", f'{requested} and on ({key}) {claims}', "bytes", color="blue",
+                 desc="Capacité demandée pour chaque PVC identifié. Une mesure absente ne vaut pas zéro. "
+                      "Le taux de remplissage réel n’est pas publié par ce pilote."),
         graph("Utilisation des quotas", f'kube_resourcequota{{{quota},type="used"}} / ignoring(type) '
               f'(kube_resourcequota{{{quota},type="hard"}} > 0)', "percentunit",
               legend=NS + " · {{resource}}", minval=0, w=12, h=5,

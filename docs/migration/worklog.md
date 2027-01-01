@@ -486,3 +486,44 @@
   passent. Les relevés détaillés, les sauvegardes et les décisions par
   personne restent privés. Aucune fusion n'est autorisée par les seuls
   rapprochements techniques.
+
+## 2027-01-01 00:41 UTC — Contrôles de production après reprise
+
+- Les 20 applications Argo CD sont synchronisées, saines et leur dernière
+  opération a réussi. Les huit environnements applicatifs ont les révisions
+  des charts et les 14 empreintes d’images attendues. Les 16 déploiements
+  ont 22 pods prêts. Les huit routes applicatives sont acceptées.
+  Après redémarrage, les 32 pages par environnement de Site Fédé concordent
+  avec le build. Les 144 lectures HTTPS, dont les neuf PDF par environnement,
+  ont renvoyé les résultats attendus. Une variante WebP identique entre
+  DEV et MAIN présente une différence d’encodage mineure avec le build local.
+  Les deux DEV de CAP et Actif servent leur catalogue et les disponibilités.
+  Les deux MAIN de recette refusent les accès anonymes.
+- Sur `641a4a0`, le fichier de configuration monté dans le nouveau pod
+  Grafana est identique à Git. Le laboratoire avec Authentik, PostgreSQL
+  et Grafana a reproduit la 404 puis validé deux comptes sans courriel,
+  l’un en lecture et l’autre en édition. Le retrait des groupes entraîne
+  un refus. Le passage à une adresse renseignée, puis son retrait, conserve
+  le même compte. Sur le cluster, les compteurs ont confirmé une connexion
+  OIDC réussie et des requêtes authentifiées par session après correction.
+  Le navigateur d’essai anonyme atteint le formulaire du fournisseur.
+  Aucun accès réel créé ou réattribué.
+- Les deux SealedSecrets passent la validation du contrôleur et les
+  39 vérifications d’autorisations Kubernetes sont conformes. Depuis le
+  pod Grafana, Prometheus et les deux URL publiques de découverte et de
+  clés sont accessibles. Les connexions directes aux deux exporteurs
+  de service échouent comme prévu. Le pod ne monte aucun jeton Kubernetes.
+- Les 17 collecteurs ont 58 cibles disponibles et les 19 contrôles HTTPS
+  passent, refus attendus compris. Les 433 requêtes et les 19 sélecteurs
+  de variables donnent des résultats finis sur les dix dernières minutes.
+  Avec un Grafana local et un profil de test, les 29 vérifications de
+  lecture contre le Prometheus réel couvrent les 21 tableaux et douze
+  sélections d’environnement. Les 64 tests PromQL du suivi des volumes
+  passent. Forcer l’affichage du nom du PVC même avec une seule série.
+- À 00 h 41, sur dix minutes, 59 488 échantillons conservés pour
+  1 096 839 présentés aux filtres, soit 94,58 % écartés. Le nombre
+  d’échantillons précède la compression. Aucun bloc compacté à cet instant.
+- Le rejeu de la règle `RefusOIDCGrafana` sur les mesures de l’incident
+  a détecté les trois premiers refus puis les deux suivants. Le nouveau
+  contrôle `--require-login` distingue une session effectivement observée
+  de la seule disponibilité du formulaire.

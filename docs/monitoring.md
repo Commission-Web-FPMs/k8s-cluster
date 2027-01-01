@@ -77,8 +77,9 @@ pas les données d’un projet. Réserver ces groupes aux personnes habilitées
 Grafana associe le compte au sujet OIDC stable (`sub`). Si le courriel est
 vide ou absent, Grafana utilise localement `<sub>@grafana.invalid`, une
 adresse non distribuable. Une nouvelle connexion avec un courriel renseigné
-actualise l’adresse du même compte. Ce mécanisme ne modifie ni Authentik
-ni les droits par groupe. La recherche d’un compte par courriel est désactivée.
+dans le jeton d’identité actualise l’adresse du même compte. Ce mécanisme
+ne modifie ni Authentik ni les droits par groupe. La recherche d’un compte
+par courriel est désactivée.
 
 Le retrait du dernier groupe ferme l’accès à la prochaine connexion.
 Une session Grafana déjà ouverte reste valide jusqu’à la déconnexion,
@@ -105,8 +106,11 @@ et les réponses HTTPS. Une période grise indique une absence de mesure.
 Le détail de chaque intervalle est disponible dans l’infobulle. Pour CAP et
 Actif, comparer les pods prêts, les déploiements complets et la sonde de
 l’API. Un conteneur peut encore signaler Ready sur un nœud coupé du cluster.
+Les panneaux de volume des applications affichent les PVC déclarés par les
+pods en cours d’exécution ou en attente. Un ancien volume encore lié
+reste visible dans **Volumes et disques**.
 
-Les [18 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
+Les [19 règles locales](../manifests/monitoring/prometheus/config/alerts.yml)
 signalent entre autres les sondes en échec, les certificats arrivant à échéance,
 les écarts de déploiement, la pression mémoire et les incidents de réplication.
 Une disparition partielle de cibles reste visible même quand le collecteur
@@ -114,8 +118,12 @@ retire ses séries. Sur les nœuds, les alertes PSI surveillent le temps où
 toutes les tâches non oisives sont bloquées. Un blocage de plus de 20 % du
 temps en E/S ou de plus de 5 % en mémoire, en moyenne sur trois minutes,
 doit persister deux minutes pour déclencher l’alerte.
-Elles ne déclenchent aucun envoi externe. Si Prometheus s’arrête, ses propres
-règles cessent aussi d’être évaluées.
+La règle `RefusOIDCGrafana` signale trois refus de connexion OIDC en dix
+minutes au retour dans Grafana. Elle ne voit pas un refus en amont par
+Authentik. Après une coupure de collecte sans redémarrage de Grafana, le
+premier compteur sert de nouvelle référence. Les refus pendant la coupure
+peuvent donc manquer. Les règles ne déclenchent aucun envoi externe. Si Prometheus
+s’arrête, ses propres règles cessent aussi d’être évaluées.
 
 ## Déploiement et exploitation
 
@@ -186,6 +194,8 @@ kubectl --context=comweb-k8s-dev -n monitoring get pods,pvc,httproutes
 kubectl --context=comweb-k8s-dev -n monitoring port-forward svc/prometheus 19090:9090
 # Dans un autre terminal
 python3 -B scripts/monitoring/verify.py --port 19090
+# Après une connexion autorisée et le passage du collecteur
+python3 -B scripts/monitoring/verify.py --port 19090 --require-login
 python3 -B scripts/monitoring/check.py --prometheus http://127.0.0.1:19090
 ```
 
@@ -197,7 +207,9 @@ de chaque cible et la mise à jour des compteurs Grafana. Sur ce cluster,
 le script exige les huit collecteurs de chaque nœud, les six composants
 Argo CD, les deux composants Authentik et les 19 URL et modules attendus.
 Le premier appel à kube-state-metrics peut encore omettre les pods et les
-déploiements. Le contrôle vérifie leur présence avant de conclure. Un total
+déploiements. Le contrôle vérifie leur présence avant de conclure. Le
+compteur de tableaux peut rester nul pendant le démarrage. Après son premier
+calcul, Grafana le met à jour toutes les minutes. Un total
 de tableaux supérieur à 21 est possible si des éditeurs en ajoutent. Les
 erreurs de compactage et d’écriture du WAL portent sur toute la durée de
 vie du processus Prometheus. En cas d’erreur, vérifier les compteurs sur
@@ -209,6 +221,23 @@ fenêtre longue. Contrôler les cibles dans `http://127.0.0.1:19090/targets`.
 Vérifier séparément `up` et `probe_success`. En cas de panne, confronter
 l’URL publique, la NetworkPolicy, les endpoints et les labels de découverte
 au rendu de la révision active.
+
+### Diagnostic d’une connexion
+
+Une page de connexion accessible et un émetteur valide ne garantissent pas
+la fin du parcours. Le contrôle `--require-login` recherche un retour OIDC
+réussi et une requête authentifiée par session dans les compteurs du processus
+Grafana courant. Ces deux observations sont globales. Elles ne désignent
+aucune personne et ne prouvent pas qu’il s’agit de la même session.
+Une nouvelle instance remet les compteurs à zéro.
+
+En cas d’erreur après le retour d’Authentik, ouvrir **Supervision · collecte
+et stockage**, rubrique **Accès à Grafana**. En l’absence d’accès à
+l’interface, vérifier les compteurs via le tunnel local. Une erreur 404
+pendant la recherche du courriel impose de contrôler le paramètre
+`email_attribute_path` dans le fichier de configuration réellement monté.
+Un refus antérieur au retour OIDC relève des groupes et des politiques
+Authentik. Ne pas publier de journal brut, de jeton ou d’URL de retour.
 
 ## Rétention et limites
 

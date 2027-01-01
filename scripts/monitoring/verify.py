@@ -172,7 +172,7 @@ def verify_inventory(targets):
 def verify_collection(api):
     verify_inventory(api.get("targets", {"state": "active"})["activeTargets"])
     rules = [r for g in api.get("rules", {"type": "alert"})["groups"] for r in g["rules"]]
-    require(len(rules) == 18 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
+    require(len(rules) == 19 and all(r["health"] == "ok" for r in rules), "Vérifier les règles chargées")
     count = len(read_dashboards(DASHBOARDS))
     # Le compteur global inclut les éventuels essais des éditeurs.
     # kube-state-metrics peut répondre avant d'avoir chargé tous ses inventaires.
@@ -202,15 +202,34 @@ def verify_collection(api):
     print(f"{PROBES} sondes, 3 nœuds, API Metrics Server, {len(rules)} règles et {count} tableaux vérifiés")
 
 
+def verify_login(api):
+    """Un départ PKCE réussi ne prouve pas que le retour OIDC a ouvert une session."""
+    for metric, client, message in (
+        ("successful_login", "generic_oauth", "Aucune connexion OIDC réussie mesurée"),
+        ("successful_authentication", "session", "Aucune requête par session mesurée"),
+    ):
+        query = (f'sum(grafana_authn_authn_{metric}_total'
+                 f'{{job="grafana",client="auth.client.{client}"}}) > 0')
+        require(api.get("query", {"query": query})["result"], message)
+    print("Connexion OIDC et utilisation de session observées depuis le démarrage de Grafana")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, help="port local du tunnel Prometheus sur 127.0.0.1")
+    parser.add_argument("--require-login", action="store_true",
+                        help="exiger aussi une connexion OIDC aboutie et une session observées depuis le démarrage")
     args = parser.parse_args()
     if args.port is not None and not 0 < args.port < 65536:
         parser.error("port local invalide")
+    if args.require_login and not args.port:
+        parser.error("--require-login nécessite --port")
     verify_https()
     if args.port:
-        verify_collection(Prometheus(args.port))
+        api = Prometheus(args.port)
+        verify_collection(api)
+        if args.require_login:
+            verify_login(api)
 
 
 if __name__ == "__main__":
