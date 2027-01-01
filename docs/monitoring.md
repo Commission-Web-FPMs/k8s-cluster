@@ -286,6 +286,14 @@ par requête. Les graphiques demandent 480 points par série au maximum.
 Pour l’explorateur de métriques et les deux graphiques de trafic de l’API,
 la cible est de 180 points. Les graphiques par verbe et par code HTTP
 utilisent un pas minimal de deux minutes, adapté à la cadence de collecte.
+
+Dans [Supervision](https://grafana.web.magellan.fpms.ac.be/d/comweb-monitoring),
+les volumes avant et après filtrage cumulent les passages des dix dernières
+minutes. Les trois API comptent donc normalement cinq passages chacune et
+les autres cibles dix. Le pourcentage écarté porte sur les échantillons
+présentés aux filtres. Pour évaluer l’espace disque, consulter la taille
+des blocs compactés, du journal et des fragments actifs.
+
 Prometheus compresse son journal et supprime les blocs complets les plus anciens au
 premier seuil atteint entre 15 jours et 4 Gio. Les blocs ouverts, le WAL et
 le compactage requièrent une marge supplémentaire. Surveiller la croissance

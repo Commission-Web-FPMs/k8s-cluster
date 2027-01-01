@@ -255,7 +255,10 @@ def authentik():
 
 
 def monitoring():
-    kept = "scrape_samples_post_metric_relabeling"
+    # Compter les passages réellement observés. L'API est collectée deux fois
+    # moins souvent que les autres cibles et fournit davantage de séries.
+    scraped = "sum_over_time(scrape_samples_scraped[10m])"
+    kept = "sum_over_time(scrape_samples_post_metric_relabeling[10m])"
     # Les compteurs de connexion apparaissent au premier événement. Garder
     # l'absence de mesure quand la collecte elle-même ne fonctionne plus.
     grafana_zero = '0 * min(up{job="grafana"} == 1)'
@@ -280,21 +283,21 @@ def monitoring():
               columns={"job": "Collecte", "Value": "Joignables"}),
         graph("Durée maximale par collecte", "max by (job) (scrape_duration_seconds)",
               "s", legend="{{job}}", minval=0, w=14, h=10),
-        row("Cardinalité et coût de chaque passage"),
+        row("Cardinalité et volume de collecte"),
         stat("Séries en mémoire", "prometheus_tsdb_head_series"),
         stat("Échantillons ingérés", "sum(rate(prometheus_tsdb_head_samples_appended_total[$__rate_interval]))", "ops"),
-        stat("Part filtrée", f"1 - sum({kept}) / (sum(scrape_samples_scraped) > 0)",
+        stat("Part filtrée sur 10 min", f"1 - sum({kept}) / (sum({scraped}) > 0)",
              "percentunit", color="blue",
-             desc="Part écartée sur le dernier passage de chaque cible, hors séries internes de Prometheus. "
-                  "Le rythme peut différer selon les collectes."),
+             desc="Part des échantillons écartés avant stockage, sur les passages observés en dix minutes. "
+                  "Cette proportion ne mesure pas le gain en octets après compression."),
         stat("Limite dépassée sur 1 h", "increase(prometheus_target_scrapes_exceeded_sample_limit_total[1h])",
              color="green", thresholds=[(1, "red")],
              desc="Les collectes qui dépassent leur limite d’échantillons échouent entièrement."),
-        graph("Échantillons par passage", [
-            ("sum(scrape_samples_scraped)", "Proposés"),
+        graph("Échantillons sur 10 min", [
+            (f"sum({scraped})", "Proposés"),
             (f"sum({kept})", "Conservés"),
-        ], minval=0),
-        graph("Échantillons conservés par collecte", f"sum by (job) ({kept})",
+        ], minval=0, desc="Fenêtre glissante. Les dix premières minutes après le démarrage peuvent être incomplètes."),
+        graph("Échantillons conservés par collecteur sur 10 min", f"sum by (job) ({kept})",
               legend="{{job}}", stack=True, minval=0),
         graph("Nouvelles séries au dernier passage", "sum by (job) (scrape_series_added)",
               legend="{{job}}", minval=0,

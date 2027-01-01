@@ -543,3 +543,18 @@
   Le client a validé les permissions et l’inventaire des tableaux sur les
   services natifs isolés. La première exécution Compose revient à la CI.
   Aucun accès GitHub Actions au cluster ni changement des identités réelles.
+
+## 2027-01-01 01:03 UTC — Mesure du filtrage sur une fenêtre commune
+
+- La [CI du commit `043c207`](https://github.com/Commission-Web-FPMs/k8s-cluster/actions/runs/53065871134)
+  a réussi. Le client a validé le parcours HTTPS complet avec Authentik et
+  Grafana dans le réseau interne Compose. Les deux rôles sans courriel, la
+  continuité du compte, le refus hors groupe, les 21 tableaux et la source
+  Prometheus sont vérifiés.
+- À 00 h 59 UTC, la somme du dernier passage de chaque cible donnait
+  95,81 % de filtrage. En dix minutes les filtres ont conservé 61 763 des
+  1 130 219 échantillons proposés, soit 94,54 % écartés. Le premier calcul
+  surpondère les trois API collectées toutes les deux minutes. Aligner les
+  trois panneaux de volume et de filtrage sur dix minutes glissantes.
+  Essais promtool à cadences mixtes, fenêtre partielle, vide et sans
+  échantillon proposé. Le rendu passe l’admission serveur sans écriture.
